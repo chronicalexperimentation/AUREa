@@ -229,9 +229,13 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .sw[aria-checked="true"] i{background:var(--accent)}
 .sw[aria-checked="true"] i::after{transform:translateX(16px)}
 .set .note-local{padding:10px 8px 0}
-#editor table{display:block;max-width:100%;overflow-x:auto;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:16px;margin:.2em 0 .7em;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-#editor td{min-width:6.5em;max-width:22em;padding:.35em .75em;border:0 solid var(--line);border-width:0 1px 1px 0;vertical-align:top;line-height:1.55;overflow-wrap:normal;word-break:normal}
+#page,#editor{min-width:0;max-width:100%}
+#editor table{display:table;table-layout:fixed;width:100%;max-width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:16px;margin:.2em 0 .7em}
+#editor td{min-width:0;padding:.35em .75em;border:0 solid var(--line);border-width:0 1px 1px 0;vertical-align:top;line-height:1.55;overflow-wrap:anywhere;word-break:normal}
 .group[data-g="menu"] button{width:38px}
+#editor [data-align="center"]{text-align:center}
+#editor [data-align="right"]{text-align:right}
+#editor [data-align="justify"]{text-align:justify;hyphens:auto}
 #editor tr>td:last-child{border-right-width:0}
 #editor tr:last-child>td{border-bottom-width:0}
 @supports (corner-shape:squircle){#editor table{corner-shape:squircle;border-radius:24px}}
@@ -252,6 +256,9 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
   #sheet table{border-collapse:collapse;margin:.3em 0 .8em;max-width:100%}
   #sheet td{border:.5pt solid #9a9185;padding:.3em .6em;vertical-align:top}
   #sheet tr{break-inside:avoid}
+  #sheet [data-align="center"]{text-align:center}
+  #sheet [data-align="right"]{text-align:right}
+  #sheet [data-align="justify"]{text-align:justify;hyphens:auto}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-property:opacity,visibility,color,background-color,border-color!important;animation:none!important}
@@ -301,6 +308,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
             <button type="button" data-cmd="bold" aria-label="Negrita" title="Negrita (Ctrl+B)"><span class="glyph" style="font-weight:800">N</span></button>
             <button type="button" data-cmd="italic" aria-label="Cursiva" title="Cursiva (Ctrl+I)"><span class="glyph" style="font-style:italic;font-weight:500">K</span></button>
             <button type="button" data-cmd="underline" aria-label="Subrayado" title="Subrayado (Ctrl+U)"><span class="glyph" style="text-decoration:underline;text-underline-offset:3px;font-weight:500">S</span></button>
+            <i class="sep"></i>
+            <button type="button" data-cmd="align" aria-label="Alineación: izquierda" title="Alineación: izquierda"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 9h9M3 13h14M3 17h9"/></svg></button>
           </div>
           <div class="group" data-g="tbl">
             <button type="button" data-cmd="rowAdd" aria-label="Añadir fila" title="Añadir fila"><svg viewBox="0 0 20 20"><path d="M3 4.500h14M3 9h14M10 12v5M7.500 14.500h5"/></svg></button>
@@ -532,6 +541,7 @@ function clean(html){
         const el=document.createElement(tag);
         if(tag==='ul' && n.dataset.type==='check') el.dataset.type='check';
         if(tag==='li' && n.dataset.done==='true') el.dataset.done='true';
+        if(/^(p|h2|li|td)$/.test(tag) && /^(center|right|justify)$/.test(n.dataset.align||'')) el.dataset.align=n.dataset.align;
         walk(n,el); to.append(el);
       }
     }
@@ -545,7 +555,7 @@ function ensureBr(el){
   if(el.textContent===''){ if(!el.querySelector('br')) el.append(document.createElement('br')); }
 }
 function model(){ return lines().map(l=>{
-  const o={type:typeOf(l), html:l.innerHTML, done:l.dataset.done==='true'};
+  const o={type:typeOf(l), html:l.innerHTML, done:l.dataset.done==='true', align:l.dataset.align||''};
   if(l.tagName==='TD'){ const tr=l.parentElement; o.cell=[[...editor.children].indexOf(tr.parentElement.parentElement),[...tr.parentElement.children].indexOf(tr),[...tr.children].indexOf(l)]; }
   return o; }); }
 function render(m){
@@ -564,6 +574,7 @@ function render(m){
       }
       el=document.createElement('li'); if(b.type==='check'&&b.done) el.dataset.done='true'; box.append(el);
     }
+    if(b.align) el.dataset.align=b.align;
     el.innerHTML=b.html; ensureBr(el);
   }
   if(frag.lastChild?.tagName==='TABLE'){ const p=document.createElement('p'); p.append(document.createElement('br')); frag.append(p); }
@@ -659,7 +670,7 @@ function splitLine(){
   const head=line.innerHTML;
   const nextType = type==='h' ? (sel.a.o===0?'h':'p') : type;
   const trim=h=>{ const d=document.createElement('div'); d.innerHTML=h; if(!d.textContent) return '<br>'; return h; };
-  m.splice(sel.a.i,1,{type: type==='h'&&sel.a.o===0?'p':type, html:trim(head), done:m[sel.a.i].done},{type:nextType, html:trim(tail.innerHTML), done:false});
+  m.splice(sel.a.i,1,{type: type==='h'&&sel.a.o===0?'p':type, html:trim(head), done:m[sel.a.i].done, align:m[sel.a.i].align},{type:nextType, html:trim(tail.innerHTML), done:false, align:m[sel.a.i].align});
   render(m); setCaret(lines()[sel.a.i+1],0);
 }
 function mergeLines(i){ /* une la línea i con la anterior */
@@ -688,7 +699,7 @@ function insertPlain(text){
 function splitLineKeep(){ /* como Intro, pero sin salir de la lista en líneas vacías al pegar */
   const sel=capture(), line=lines()[sel.a.i];
   if(line.textContent===''){
-    const m=model(); m.splice(sel.a.i+1,0,{type:m[sel.a.i].type,html:'<br>',done:false}); render(m); setCaret(lines()[sel.a.i+1],0);
+    const m=model(); m.splice(sel.a.i+1,0,{type:m[sel.a.i].type,html:'<br>',done:false,align:m[sel.a.i].align}); render(m); setCaret(lines()[sel.a.i+1],0);
   } else splitLine();
 }
 function setType(type){
@@ -809,6 +820,20 @@ editor.addEventListener('pointerdown', e => {
   const li=e.target.closest?.('ul[data-type="check"]>li');
   if(li && e.clientX < li.getBoundingClientRect().left){ e.preventDefault(); toggleCheck(li); }
 });
+
+/* ---------- Alineación (por línea; sirve también en celdas) ---------- */
+const ALIGNS=['','center','right','justify'], AL_NAME={'':'izquierda',center:'centro',right:'derecha',justify:'justificado'};
+const AL_PATH={'':'M3 5h14M3 9h9M3 13h14M3 17h9',center:'M3 5h14M6 9h8M3 13h14M6 17h8',right:'M3 5h14M8 9h9M3 13h14M8 17h9',justify:'M3 5h14M3 9h14M3 13h14M3 17h14'};
+function alignIcon(v){
+  const b=tool.querySelector('[data-cmd="align"]'); b.querySelector('path').setAttribute('d',AL_PATH[v]);
+  b.setAttribute('aria-label','Alineación: '+AL_NAME[v]); b.title='Alineación: '+AL_NAME[v];
+}
+function alignCycle(){
+  const sel=capture(); if(!sel) return; remember('block');
+  const m=model(), next=ALIGNS[(ALIGNS.indexOf(m[sel.a.i].align)+1)%4];
+  for(let i=sel.a.i;i<=sel.b.i;i++) m[i].align=next;
+  render(m); restore(sel); touch(); afterEdit();
+}
 
 /* ---------- Tablas ---------- */
 const mkCell=()=>{ const d=document.createElement('td'); d.append(document.createElement('br')); return d; };
@@ -982,6 +1007,7 @@ function showTool(mode){
     x=clampX(r.left-base.left+r.width/2-w/2);
     const above=r.top-base.top-h-10, below=r.bottom-base.top+(lastPointer==='touch'?34:10);
     y = lastPointer==='touch' ? (below+h<visBottom?below:above) : (above>visTop?above:below);
+    alignIcon(lines()[cs.a.i]?.dataset.align||'');
     ['bold','italic','underline'].forEach(c=>tool.querySelector(`[data-cmd="${c}"]`).setAttribute('aria-pressed',document.queryCommandState(c)));
   }else{
     const c=caretBox(); if(!c) return hideTool();
@@ -1013,6 +1039,7 @@ tool.addEventListener('click', e => {
   const cmd=b.dataset.cmd;
   if(document.activeElement!==editor) editor.focus({preventScroll:true});
   if(cmd==='open') return showTool('menu');
+  if(cmd==='align') return alignCycle();
   if(cmd==='table'){ insertTable([['',''],['','']]); touch(); return afterEdit(); }
   if(['rowAdd','rowDel','colAdd','colDel'].includes(cmd)) return tableOp(cmd);
   if(cmd==='undo') return undo();
