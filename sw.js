@@ -1,7 +1,7 @@
 /* AUREa sin conexión */
-const CACHE='aurea-0d31808d';
+const CACHE='aurea-v2-ajustes';
 const SHELL=['./','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable.png'];
-const FONTS='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,300..700;1,7..72,300..700&display=swap';
+const FONTS='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,300..700;1,7..72,300..700&family=EB+Garamond:ital,wght@0,400..700;1,400..700&display=swap';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(CACHE);
   await c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})));
