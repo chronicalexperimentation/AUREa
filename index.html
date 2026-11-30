@@ -886,7 +886,7 @@ function tableOp(cmd){
   touch(); afterEdit();
 }
 
-/* ---------- Tinta: cada letra nueva se asienta ---------- */
+/* ---------- Tinta: Anima suavemente al escribir ---------- */
 const hasInk = typeof Highlight==='function' && window.CSS && CSS.highlights;
 const inks = hasInk ? [new Highlight(),new Highlight(),new Highlight()] : [];
 inks.forEach((h,i)=>CSS.highlights.set('ink'+(i+1),h));
