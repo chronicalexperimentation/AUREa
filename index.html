@@ -114,6 +114,9 @@ header::after{content:"";position:absolute;left:0;right:0;top:100%;height:24px;b
   opacity:0;visibility:hidden;transform:translateX(-6px);transition:opacity .5s,transform .6s var(--ease),visibility 0s .5s,background-color .25s}
 #menuBtn.show{opacity:.8;visibility:visible;transform:none;transition:opacity .5s,transform .6s var(--ease),visibility 0s,background-color .25s}
 #menuBtn.faint{opacity:.38}
+#homeBtn{position:absolute;z-index:5;top:8px;right:max(8px,env(safe-area-inset-right,0px));width:48px;height:48px;display:grid;place-items:center;border-radius:16px;color:var(--ink);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s,background-color .25s}
+#homeBtn.show{opacity:.6;visibility:visible;transition:opacity .5s,visibility 0s,background-color .25s}
+#homeBtn.show:hover,#homeBtn.show:focus-visible{opacity:1;background:var(--accent-soft)}
 #menuBtn.show:hover,#menuBtn.show:focus-visible{opacity:1;background:var(--accent-soft)}
 
 #scroller{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -350,6 +353,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
   </section>
 
   <button id="menuBtn" type="button" aria-label="Mostrar notas" aria-expanded="false" aria-controls="panel" title="Notas (Alt+P)"><svg viewBox="0 0 20 20" style="width:22px;height:22px"><path d="M3 7h14M3 13h9" stroke-width="1.8"/></svg></button>
+  <button id="homeBtn" type="button" aria-label="Inicio" title="Inicio"><svg viewBox="0 0 20 20" style="width:22px;height:22px"><path d="M3.5 9.5L10 4l6.5 5.5M5.5 8.5V16h9V8.5" stroke-width="1.8"/></svg></button>
 
   <div id="scrim"></div>
   <aside id="panel" role="dialog" aria-modal="true" aria-label="Tus notas" inert>
@@ -376,7 +380,7 @@ const app=$('app'), welcome=$('welcome'), titleScreen=$('titleScreen'), editorSc
 const mark=$('mark'), markCaret=$('markCaret'), startBtn=$('start');
 const field=$('field'), titleInput=$('titleInput'), nextBtn=$('next');
 const noteTitle=$('noteTitle'), scroller=$('scroller'), page=$('page'), editor=$('editor'), caret=$('caret'), tool=$('tool');
-const menuBtn=$('menuBtn'), panel=$('panel'), list=$('list'), wc=$('wc');
+const menuBtn=$('menuBtn'), panel=$('panel'), list=$('list'), wc=$('wc'), homeBtn=$('homeBtn');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -432,7 +436,7 @@ function show(next){
   for(const s of [welcome,titleScreen,editorScreen]){
     const on=s===next; s.classList.toggle('active',on); s.inert=!on;
   }
-  screen=next;
+  screen=next; homeBtn.classList.toggle('show',next!==welcome);
   if(next!==editorScreen){ hideCaret(); hideTool(); }
 }
 /* Gesto «atrás» de Android y tecla Esc */
@@ -470,10 +474,22 @@ addEventListener('resize', () => { const l=mark.querySelector('span.in:last-of-t
 
 const rel = r => { const a=app.getBoundingClientRect(); return {left:r.left-a.left, top:r.top-a.top, width:r.width, height:r.height}; };
 
+/* Inicio: vuelve a la pantalla de título y repite la animación */
+let resume=null;
+homeBtn.addEventListener('click', () => {
+  if(screen===welcome) return;
+  if(app.classList.contains('panel-open')) closePanel(false);
+  if(screen===editorScreen && current){ touch(); persist(); resume=current; } else resume=null;
+  draftLayer?.destroy(); draftLayer=null; menuBtn.classList.remove('show','faint');
+  show(welcome);
+  mark.querySelectorAll('span').forEach(l=>l.classList.remove('in'));
+  markCaret.classList.remove('on','breathe'); startBtn.classList.remove('in'); field.classList.remove('hide');
+  intro();
+});
 startBtn.addEventListener('click', () => {
-  const notes=alive();
-  const last=notes.find(n=>n.id===data.last) || notes[0];
-  if(last && st.start!=='new'){ openNote(last); show(editorScreen); showMenu(); focusEnd(); return; }
+  const notes=alive(), back=resume&&!resume.deleted?resume:null; resume=null;
+  const last=back || notes.find(n=>n.id===data.last) || notes[0];
+  if(last && (back || st.start!=='new')){ openNote(last); show(editorScreen); showMenu(); focusEnd(); return; }
   const from=rel(markCaret.getBoundingClientRect());
   newDraft();
   if(calm.matches) return;
@@ -1169,7 +1185,7 @@ function openPanel(){
   a?.blur?.(); hideTool(); hideCaret(); persist();
   inTrash=false; inSet=false; query=''; $('search').value=''; drawList();
   app.classList.add('panel-open'); panel.inert=false; menuBtn.setAttribute('aria-expanded','true');
-  [titleScreen,editorScreen,menuBtn].forEach(x=>x.inert=true);
+  [titleScreen,editorScreen,menuBtn,homeBtn].forEach(x=>x.inert=true);
   panelLayer=closeLayer(()=>closePanel(true));
   if(lastPointer!=='touch') $('closeBtn').focus({preventScroll:true});
   if(!calm.matches) [...list.children].slice(0,10).forEach((r,i)=>r.animate([{opacity:0,transform:'translateX(-14px)'},{opacity:1,transform:'none'}],{duration:520,delay:90+i*35,easing:'cubic-bezier(.32,.72,0,1)',fill:'backwards'}));
@@ -1178,7 +1194,7 @@ function closePanel(giveBack){
   if(!app.classList.contains('panel-open')) return;
   panelLayer?.destroy(); panelLayer=null;
   app.classList.remove('panel-open'); panel.inert=true; menuBtn.setAttribute('aria-expanded','false');
-  menuBtn.inert=false; screen.inert=false; panel.style.transform='';
+  menuBtn.inert=false; homeBtn.inert=false; screen.inert=false; panel.style.transform='';
   if(giveBack && returnTo && screen===editorScreen){ editor.focus({preventScroll:true}); restore(returnTo.sel); }
   returnTo=null;
 }
