@@ -320,6 +320,10 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 :root[data-read="on"][data-chrome="off"] :is(#menuBtn.show,#homeBtn.show,#readFind.show),
 :root[data-read="on"][data-chrome="off"] #noteTitle{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .6s var(--ease),visibility 0s .6s}
 :root[data-read="on"][data-chrome="off"] #readBtn{opacity:.4}
+@media (max-width:980px){
+  #noteTitle{padding-right:var(--tr,104px);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - var(--tr,104px) - 44px),transparent calc(100% - var(--tr,104px)));mask-image:linear-gradient(90deg,#000 calc(100% - var(--tr,104px) - 44px),transparent calc(100% - var(--tr,104px)))}
+  :root[data-read="on"]{--tr:152px}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-property:opacity,visibility,color,background-color,border-color!important;animation:none!important}
   .mark span{filter:none;transform:none}
