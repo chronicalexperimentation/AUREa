@@ -178,6 +178,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 #app.panel-open #scrim{opacity:1;visibility:visible;transition:opacity .5s,visibility 0s}
 #app.panel-open #panel{transform:none;visibility:visible;transition:transform .6s var(--ease),visibility 0s}
 #panel.dragging{transition:none!important}
+#app,#scroller{touch-action:pan-y pinch-zoom}
 .p-head{display:flex;align-items:center;justify-content:space-between;padding:14px 12px 6px 22px}
 .p-head h2{margin:0;font:600 24px/1.3 var(--serif)}
 .icon-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;color:var(--muted);flex:none;transition:background-color .2s,color .2s,opacity .2s}
@@ -1413,7 +1414,7 @@ noteTitle.addEventListener('blur', () => { if(current && !noteTitle.value.trim()
 noteTitle.addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); editor.focus({preventScroll:true}); setCaret(lines()[0],0); } });
 
 /* ================= Panel ================= */
-let panelLayer=null, inTrash=false, inSet=false, hist=null, nmenu=null, query='', returnTo=null;
+let quietOpen=false, panelLayer=null, inTrash=false, inSet=false, hist=null, nmenu=null, query='', returnTo=null;
 function openPanel(){
   closeFind();
   const a=document.activeElement;
@@ -1424,7 +1425,7 @@ function openPanel(){
   [titleScreen,editorScreen,menuBtn,homeBtn,readBtn,readFind].forEach(x=>x.inert=true);
   panelLayer=closeLayer(()=>closePanel(true));
   if(lastPointer!=='touch') $('closeBtn').focus({preventScroll:true});
-  if(!calm.matches) [...list.children].slice(0,10).forEach((r,i)=>r.animate([{opacity:0,transform:'translateX(-14px)'},{opacity:1,transform:'none'}],{duration:520,delay:90+i*35,easing:'cubic-bezier(.32,.72,0,1)',fill:'backwards'}));
+  if(!calm.matches && !quietOpen) [...list.children].slice(0,10).forEach((r,i)=>r.animate([{opacity:0,transform:'translateX(-14px)'},{opacity:1,transform:'none'}],{duration:520,delay:90+i*35,easing:'cubic-bezier(.32,.72,0,1)',fill:'backwards'}));
 }
 function closePanel(giveBack){
   if(!app.classList.contains('panel-open')) return;
@@ -1639,6 +1640,37 @@ panel.addEventListener('pointermove', e => {
 });
 const endDrag=()=>{ if(!drag) return; const d=drag; drag=null; if(!d.on) return; panel.classList.remove('dragging'); panel.style.transform=''; if(d.dx<-70) closePanel(true); };
 panel.addEventListener('pointerup', endDrag); panel.addEventListener('pointercancel', endDrag);
+
+/* Abrir el panel arrastrando desde la izquierda: sigue al dedo */
+let od=null;
+app.addEventListener('pointerdown', e => {
+  if(e.pointerType==='mouse' || !e.isPrimary || app.classList.contains('panel-open') || screen===welcome || findOpen) return;
+  if(e.clientX<20 || e.clientX>80 || e.target.closest('#tool,#findBar,#toast')) return;   /* el borde exacto es del sistema */
+  const g=getSelection(); if(inEditor() && g.rangeCount && !g.isCollapsed) return;
+  od={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,pt:e.timeStamp,v:0,p:0,on:false};
+});
+app.addEventListener('pointermove', e => {
+  if(!od || e.pointerId!==od.id) return;
+  const dx=e.clientX-od.x, dy=e.clientY-od.y;
+  if(!od.on){
+    if(Math.abs(dy)>14 && Math.abs(dy)>Math.abs(dx)){ od=null; return; }   /* era desplazamiento vertical */
+    if(!(dx>12 && dx>Math.abs(dy)*1.4)) return;
+    od.on=true; od.D=panel.offsetWidth+60; od.g=od.D/Math.max(120,app.clientWidth*.5-od.x);   /* abierto del todo hacia el centro */
+    inTrash=false; inSet=false; hist=null; query=''; $('search').value=''; drawList();
+    panel.classList.add('dragging'); panel.style.visibility='visible'; $('scrim').style.cssText='visibility:visible;transition:none';
+    app.setPointerCapture(e.pointerId);
+  }
+  od.p=Math.min(1,Math.max(0,dx*od.g/od.D));
+  const dt=e.timeStamp-od.pt; if(dt>0) od.v=(e.clientX-od.px)/dt; od.px=e.clientX; od.pt=e.timeStamp;
+  panel.style.transform=`translateX(${(od.p-1)*od.D}px)`; $('scrim').style.opacity=od.p;
+});
+const endOpen=cancel=>{
+  if(!od) return; const d=od; od=null; if(!d.on) return;
+  panel.classList.remove('dragging');
+  if(!cancel && (d.p>.5 ? d.v>-.3 : d.v>.5)){ quietOpen=true; openPanel(); quietOpen=false; }
+  panel.style.transform=''; panel.style.visibility=''; $('scrim').style.cssText='';
+};
+app.addEventListener('pointerup', ()=>endOpen(false)); app.addEventListener('pointercancel', ()=>endOpen(true));
 
 /* ---------- Aviso con deshacer ---------- */
 let toastTimer=0;
