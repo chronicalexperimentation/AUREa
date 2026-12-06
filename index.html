@@ -514,6 +514,116 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 </div>
 
 <div id="sheet" aria-hidden="true"></div>
+<style>
+.cloud-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:6px 0 4px;padding:0 14px;border-radius:14px;font-weight:600;background:var(--accent-soft);color:var(--accent);transition:transform .25s var(--ease)}
+.cloud-btn:active{transform:scale(.98)}
+.cloud-btn.sec{background:none;border:1px solid var(--line);color:var(--muted);font-weight:500}
+</style>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+import { getFirestore, collection, doc, setDoc, onSnapshot, enableIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDI3BoH-rAVqzzXr0RsLBt8zUO8TaouCZA",
+  authDomain: "aurea-c2822.firebaseapp.com",
+  projectId: "aurea-c2822",
+  storageBucket: "aurea-c2822.firebasestorage.app",
+  messagingSenderId: "292218690982",
+  appId: "1:292218690982:web:c70b0f7fd760d11ed98367"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+enableIndexedDbPersistence(db).catch(() => {});
+
+const cloud = window.__aureaCloud = {
+  user: null,
+  status: 'Sin conectar',
+  onSync: null,
+  onAuthUi: null,
+  _unsub: null,
+  _pending: new Map(),
+  _timer: 0,
+
+  async login() {
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  },
+  async logout() {
+    if (this._unsub) { this._unsub(); this._unsub = null; }
+    this._pending.clear();
+    await signOut(auth);
+  },
+  queue(note) {
+    if (!this.user || !note?.id) return;
+    this._pending.set(note.id, note);
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.flush(), 600);
+  },
+  async flush(allNotes) {
+    if (!this.user) return;
+    if (Array.isArray(allNotes)) {
+      for (const n of allNotes) if (n?.id) this._pending.set(n.id, n);
+    }
+    if (!this._pending.size) return;
+    const batch = [...this._pending.values()];
+    this._pending.clear();
+    this.status = 'Sincronizando…';
+    this.onAuthUi?.();
+    try {
+      for (const n of batch) {
+        const ref = doc(db, 'users', this.user.uid, 'notes', n.id);
+        const payload = {
+          id: n.id,
+          title: n.title || 'Sin título',
+          html: n.html || '',
+          created: n.created || Date.now(),
+          updated: n.updated || Date.now(),
+          deleted: n.deleted || null,
+          pinned: !!n.pinned,
+          kind: n.kind === 'board' ? 'board' : 'note',
+          cards: n.kind === 'board' ? (n.cards || []) : []
+        };
+        await setDoc(ref, payload, { merge: true });
+      }
+      this.status = 'Sincronizado con Google';
+    } catch (_) {
+      for (const n of batch) this._pending.set(n.id, n);
+      this.status = 'Pendiente (sin conexión o error)';
+    }
+    this.onAuthUi?.();
+  }
+};
+
+onAuthStateChanged(auth, (user) => {
+  if (cloud._unsub) { cloud._unsub(); cloud._unsub = null; }
+  cloud.user = user || null;
+  if (!user) {
+    cloud.status = 'Sin conectar';
+    cloud.onAuthUi?.();
+    return;
+  }
+  cloud.status = 'Conectado · escuchando cambios';
+  cloud.onAuthUi?.();
+  if (window.__aureaGetNotes) cloud.flush(window.__aureaGetNotes());
+
+  const colRef = collection(db, 'users', user.uid, 'notes');
+  cloud._unsub = onSnapshot(colRef, (snap) => {
+    const remote = [];
+    snap.docChanges().forEach((ch) => {
+      if (ch.type === 'added' || ch.type === 'modified') {
+        const d = ch.doc.data();
+        remote.push({
+          ...d,
+          kind: d.kind === 'board' ? 'board' : undefined
+        });
+      }
+    });
+    if (remote.length && cloud.onSync) cloud.onSync(remote);
+  });
+});
+</script>
 
 <script>
 (() => {
@@ -535,13 +645,14 @@ try{
   if(raw){ const d=JSON.parse(raw); if(d && Array.isArray(d.notes)) data=d; }
 }catch(e){ canStore=false; }
 let saveTimer=0, warned=false;
-function persist(){
+function persist(changedNote){
   clearTimeout(saveTimer); saveTimer=0;
   try{ localStorage.setItem(KEY, JSON.stringify(data)); canStore=true; }
   catch(e){ canStore=false; }
   if(!canStore && !warned){ warned=true; toast('Este navegador no deja guardar. Las notas se perderán al cerrar.'); }
+  if(changedNote) window.__aureaCloud?.queue(changedNote);
 }
-const saveSoon = () => { clearTimeout(saveTimer); saveTimer=setTimeout(persist,300); };
+const saveSoon = n => { clearTimeout(saveTimer); saveTimer=setTimeout(()=>persist(n),300); };
 addEventListener('pagehide', persist);
 document.addEventListener('visibilitychange', () => { if(document.hidden) persist(); });
 
@@ -570,7 +681,7 @@ const alive = () => data.notes.filter(n=>!n.deleted).sort((a,b)=>b.updated-a.upd
 const trashed = () => data.notes.filter(n=>n.deleted).sort((a,b)=>b.deleted-a.deleted);
 function touch(){
   if(!current) return;
-  current.html=editor.innerHTML; current.updated=Date.now(); saveSoon(); updateWc(); snapshot(current);
+  current.html=editor.innerHTML; current.updated=Date.now(); saveSoon(current); updateWc(); snapshot(current);
 }
 
 /* ================= Pantallas ================= */
@@ -1902,25 +2013,28 @@ function drawSettings(){
     b.onclick=()=>{ st[key]=!st[key]; b.setAttribute('aria-checked',st[key]); saveSt(); applySt(); };
     return b;
   };
-  const act=(label,hint,fn)=>{ const b=el('button','sw'), t=el('span'); t.append(label,el('small','',hint)); b.append(t); b.onclick=fn; return b; };
+    const act=(label,hint,fn)=>{ const b=el('button','sw'), t=el('span'); t.append(label,el('small','',hint)); b.append(t); b.onclick=fn; return b; };
+  /* ---- 3.2 · Botones de Google ---- */
+  const cloud = window.__aureaCloud;
+  const cloudBtn = el('button', 'cloud-btn', cloud?.user ? `Conectado: ${cloud.user.email || 'Google'} · Sincronizar ahora` : 'Conectar con Google para sincronizar');
+  cloudBtn.onclick = async () => {
+    if (!cloud) return;
+    if (cloud.user) { await cloud.flush(data.notes); toast('Sincronización actualizada.'); }
+    else {
+      try { await cloud.login(); toast('Cuenta de Google conectada.'); }
+      catch (err) { toast('Error al iniciar sesión: ' + (err?.code || 'revisa el dominio')); }
+    }
+  };
+  const logoutBtn = cloud?.user ? el('button', 'cloud-btn sec', 'Cerrar sesión de Google') : null;
+  if (logoutBtn) logoutBtn.onclick = async () => { await cloud.logout(); toast('Sesión cerrada.'); if (inSet) drawList(); };
+  /* ---- Fin 3.2 ---- */
   box.append(
+    cloudBtn, ...(logoutBtn?[logoutBtn]:[]),
     seg('Iluminación','theme',[['auto','Auto','','Automática'],['light','Clara'],['dark','Oscura'],['vela','Vela']]),
     seg('Lectura','font',[['aurea','Clásica','font-family:var(--brand)'],['sans','Sans','font-family:Arial,Helvetica,sans-serif'],['humanist','Humanista','font-family:"EB Garamond",Garamond,serif;font-size:15.5px']]),
     seg('Tamaño de letra','size',[[0,'A','font-size:12px','Pequeño'],[1,'A','font-size:15px','Mediano'],[2,'A','font-size:18px','Grande'],[3,'A','font-size:21px','Muy grande']]),
     el('h3','','Escritura'),
-    sw('Concentración','Atenúa los demás párrafos y tarjetas','focus'),
-    sw('Máquina de escribir','Mantiene el cursor al centro','tw'),
-    sw('Animación de letras','Cada letra nueva se asienta','ink'),
-    sw('Contador de palabras','Discreto, en una esquina','count'),
-    seg('Al iniciar','start',[['last','Última nota'],['new','Nota nueva']]),
-    el('h3','','Copias y sincronización'),
-    act('Exportar copia',st.lastBackup?`Última copia: ${when(st.lastBackup)}`:'Aún no has hecho ninguna',exportAll),
-    act('Importar copia','Combina el archivo con las notas de este dispositivo',()=>picker.click())
-  );
-  if(current && !current.deleted && screen===editorScreen) box.append(act('Exportar esta nota a PDF','Elige «Guardar como PDF» al imprimir',exportPdf),act('Exportar esta nota a Markdown','Archivo .md',exportNote));
-  box.append(el('p','note-local','Para llevar tus notas a otro dispositivo: exporta aquí, guarda el archivo en iCloud Drive o Drive e impórtalo allá. Se combinan por fecha y nunca se pisa lo más reciente.'));
-  list.append(box);
-}
+    ...
 async function saveFile(name,type,text){
   const f=new File([text],name,{type});
   try{ if(lastPointer==='touch' && navigator.canShare?.({files:[f]})){ await navigator.share({files:[f]}); return true; } }
@@ -2058,7 +2172,7 @@ addEventListener('keydown', e => {
     else if(e.code==='KeyN'){ e.preventDefault(); if(open) closePanel(false); newDraft(); titleInput.focus(); }
     return;
   }
-  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); persist(); if(canStore) toast('Ya está guardado.'); return; }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); persist(current||board); window.__aureaCloud?.flush(); if(canStore) toast('Ya está guardado.'); return; }
   if(screen===titleScreen && !open && document.activeElement!==titleInput && e.key.length===1 && !e.ctrlKey && !e.metaKey && e.key!==' ') titleInput.focus();
 });
 
@@ -2076,6 +2190,33 @@ if(vv){
 
 applySt();
 Promise.race([document.fonts?.ready ?? Promise.resolve(), wait(1200)]).then(intro);
+
+/* ============ 3.3 · Sincronización: recepción desde la nube ============ */
+window.__aureaGetNotes = () => data.notes;
+function applyRemoteNotes(remote){
+  const num=v=>Number.isFinite(v)?v:0, stamp=n=>Math.max(num(n.updated),num(n.deleted));
+  let changed=false;
+  for(const x of remote){
+    if(!x || typeof x.id!=='string' || typeof x.html!=='string') continue;
+    const inc={id:x.id.slice(0,40), title:String(x.title||'Sin título').slice(0,140), html:clean(x.html), created:num(x.created)||Date.now(), updated:num(x.updated)||Date.now(), deleted:num(x.deleted)||null, pinned:!!x.pinned, kind:x.kind==='board'?'board':undefined, cards:x.kind==='board'?cleanCards(x.cards):undefined};
+    const mine=data.notes.find(n=>n.id===inc.id);
+    if(!mine){ data.notes.push(inc); changed=true; }
+    else if(stamp(inc)>stamp(mine)){
+      Object.assign(mine,inc); changed=true;
+      if(mine===current && screen===editorScreen && document.activeElement!==editor) openNote(mine);
+      if(mine===board && screen===boardScreen) openBoard(mine);
+    }
+  }
+  if(changed){
+    try{ localStorage.setItem(KEY, JSON.stringify(data)); }catch(_){}
+    if(app.classList.contains('panel-open') && !inSet && !hist) drawList();
+  }
+}
+if(window.__aureaCloud){
+  window.__aureaCloud.onSync = applyRemoteNotes;
+  window.__aureaCloud.onAuthUi = () => { if(app.classList.contains('panel-open') && inSet) drawList(); };
+}
+/* ============ Fin 3.3 ============ */
 })();
 </script>
 <script>
