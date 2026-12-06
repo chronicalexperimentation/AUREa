@@ -569,6 +569,32 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 #imgH.left{cursor:nesw-resize}#imgH.left svg{transform:scaleX(-1)}
 #imgH svg{width:14px;height:14px;stroke-width:2.2}
 #sheet img{max-width:100%;border-radius:6px}
+
+/* ===== Móvil: controles cómodos al toque con cualquier zoom, e imágenes con tamaño sensato ===== */
+#bCanvas{--bz:1;--k:1}
+@media (pointer:coarse){
+  #bCanvas{--k:clamp(1,calc(1.4/var(--bz)),2.8)}   /* los controles compensan el zoom: ~42 px en pantalla siempre */
+  .c-menu,.c-rsz,.c-ictl,.c-done,.c-tab{scale:var(--k)}
+  .c-menu{transform-origin:100% 0;position:relative;z-index:2}
+  .c-rsz,.c-ictl{transform-origin:100% 100%}
+  .c-done{transform-origin:0 100%}
+  .c-tab{transform-origin:0 100%}
+  #bMag{width:44px;height:44px}   /* bocadillo en pantalla (fuera del lienzo): tamaño fijo y siempre a la vista */
+  .c-head::after{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:clamp(36px,calc(46px/var(--bz)),64px)}   /* zona de arrastre más alta, sin agrandar el dibujo */
+  .c-ictl{opacity:.9}
+  #bCanvas[data-lz] :is(.c-menu,.c-rsz,.c-ictl,.c-done){opacity:0!important;visibility:hidden!important;pointer-events:none!important}   /* con zoom muy bajo, los controles pasan a la barra flotante */
+  #bCanvas[data-lz] .card.sel{touch-action:none}
+  #bCanvas[data-lz] .card.sel{outline:2px solid var(--accent);outline-offset:3px}
+}
+#bCtl{position:absolute;z-index:8;left:0;top:0;display:flex;gap:4px;padding:4px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
+#bCtl.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s,visibility 0s}
+#bCtl button{width:46px;height:46px;display:grid;place-items:center;border-radius:15px;color:var(--ink);touch-action:manipulation}
+#bCtl button:active{background:var(--accent-soft)}
+#bCtl button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+#bCtl svg{width:22px;height:22px}
+/* Imagen en el editor (notas y hoja de tarjeta): a su tamaño real, sin pasar del ancho ni del alto visibles */
+#editor img{width:auto;max-width:100%;height:auto;max-height:min(68dvh,560px);object-fit:contain}
+#editor p[data-w] img,.c-body p[data-w] img{max-height:none}   /* si la persona fijó un ancho, se respeta */
 </style>
 
 </head>
@@ -1735,7 +1761,7 @@ function newBoard(){
 }
 function openBoard(b){
   if(reading) setReading(false,true);
-  bZ=1; zTarget=1; cancelAnimationFrame(zT); bCanvas.style.zoom=''; $('bPct').textContent='100%';
+  bZ=1; zTarget=1; cancelAnimationFrame(zT); bCanvas.style.zoom=''; syncZ(1); $('bPct').textContent='100%';
   draftLayer?.destroy(); draftLayer=null; current=null; board=b; sel=null; data.last=b.id; bTitle.value=b.title;
   document.documentElement.dataset.card=''; boardBack.classList.remove('show');
   bCanvas.querySelectorAll('.card').forEach(e=>e.remove()); b.cards.forEach(makeCard); sizeCanvas(); syncBoardFocus(); moveMag();
@@ -1776,10 +1802,38 @@ function select(c){
 function syncBoardFocus(){ bView.dataset.focus=(st.focus&&sels.size&&screen===boardScreen)?'on':''; }
 function moveMag(){
   const on=sel&&coarse.matches&&!reading&&screen===boardScreen;
-  bMag.classList.toggle('show',!!on); bMag.setAttribute('aria-pressed',snapOn);
-  if(on) bMag.style.transform=`translate(${sel.x+sel.w-12}px,${sel.y-36}px)`;
+  const low=!!bCanvas.dataset.lz;
+  bMag.classList.toggle('show',!!on&&!low); bMag.setAttribute('aria-pressed',snapOn);
+  if(on&&!low) placeMag();
+  placeCtl(!!on);
 }
+/* El imán es un bocadillo en pantalla: sigue la esquina superior derecha de la tarjeta, pero nunca sale de la zona visible */
+function placeMag(){
+  const e=sel&&cardEl(sel); if(!e) return;
+  const r=e.getBoundingClientRect(), sr=boardScreen.getBoundingClientRect(), vr=bView.getBoundingClientRect(), d=bMag.offsetWidth||44;
+  let x=r.right-sr.left-12, y=r.top-sr.top-d+2;
+  x=Math.max(vr.left-sr.left+6,Math.min(x,vr.right-sr.left-d-6)); y=Math.max(vr.top-sr.top+6,Math.min(y,vr.bottom-sr.top-d-84));
+  bMag.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
+boardScreen.append(bMag);
 bMag.addEventListener('click',()=>{ snapOn=!snapOn; buzz(snapOn?[6,30,6]:5); moveMag(); });
+/* Barra flotante (en pantalla, tamaño fijo): con zoom muy bajo sustituye a los controles de la tarjeta seleccionada */
+const bCtl=document.createElement('div'); bCtl.id='bCtl'; bCtl.setAttribute('role','toolbar'); bCtl.setAttribute('aria-label','Tarjeta seleccionada');
+bCtl.innerHTML='<button type="button" id="bCtlMenu" aria-label="Opciones de la tarjeta"></button><button type="button" id="bCtlMag" aria-label="Imán" aria-pressed="false">'+bMag.innerHTML+'</button>';
+boardScreen.append(bCtl);
+$('bCtlMenu').addEventListener('click',e=>{ if(sel) openCardMenu(sel,e.currentTarget); });
+$('bCtlMag').addEventListener('click',()=>{ snapOn=!snapOn; buzz(snapOn?[6,30,6]:5); moveMag(); });
+function placeCtl(on){
+  const low=!!bCanvas.dataset.lz, e=on&&low&&sel?cardEl(sel):null;
+  bCtl.classList.toggle('show',!!e); if(!e) return;
+  $('bCtlMag').setAttribute('aria-pressed',snapOn); { const m=$('bCtlMenu'); if(!m.firstChild) m.innerHTML=ICON_DOTS; }
+  const r=e.getBoundingClientRect(), sr=boardScreen.getBoundingClientRect(), vr=bView.getBoundingClientRect(), w=bCtl.offsetWidth||104, h=bCtl.offsetHeight||56;
+  let x=r.right-sr.left-w, y=r.top-sr.top-h-8;
+  if(y<vr.top-sr.top+6) y=r.bottom-sr.top+8;
+  x=Math.max(vr.left-sr.left+8,Math.min(x,vr.right-sr.left-w-8)); y=Math.max(vr.top-sr.top+6,Math.min(y,vr.bottom-sr.top-h-84));
+  bCtl.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
+let ctlRaf=0; bView.addEventListener('scroll',()=>{ if(!sel||!coarse.matches||ctlRaf) return; ctlRaf=requestAnimationFrame(()=>{ ctlRaf=0; moveMag(); }); },{passive:true});
 
 /* Arrastrar y redimensionar, con imán (Shift o burbuja) */
 const bBox=document.createElement('i'); bBox.id='bBox'; bCanvas.append(bBox);
@@ -1814,10 +1868,11 @@ function applyGest(){
     for(const m of g.items){ m.tx=Math.max(0,m.ox+ddx); m.ty=Math.max(0,m.oy+ddy); m.o.x=Math.round(m.tx); m.o.y=Math.round(m.ty); }
   }else{
     let w=Math.max(150,g.ow+dx), h=Math.max(90,g.oh+dy); const q=g.ow/g.oh;
-    if(g.alt){ const k=Math.max(w/g.ow,h/g.oh); w=Math.max(150,g.ow*k); h=w/q; if(h<90){ h=90; w=h*q; } }   /* Alt: proporcional */
+    const pr=g.alt||g.lock;
+    if(pr){ const k=Math.max(w/g.ow,h/g.oh); w=Math.max(150,g.ow*k); h=w/q; if(h<90){ h=90; w=h*q; } }   /* Alt: proporcional */
     if(snapping){
       const r=near(c.x+w,[...bx,...o.map(k=>k.x-GAP)]), b=near(c.y+h,[...by,...o.map(k=>k.y-GAP)]);
-      if(g.alt){ if(r!==null){ w=r-c.x; h=w/q; lx=r; } else if(b!==null){ h=b-c.y; w=h*q; ly=b; } }
+      if(pr){ if(r!==null){ w=r-c.x; h=w/q; lx=r; } else if(b!==null){ h=b-c.y; w=h*q; ly=b; } }
       else{ if(r!==null){ w=r-c.x; lx=r; } if(b!==null){ h=b-c.y; ly=b; } }
       w=Math.max(150,w); h=Math.max(90,h);
     }
@@ -1856,15 +1911,17 @@ bCanvas.addEventListener('pointerdown',e=>{
   if(c&&!reading&&e.pointerType==='mouse'&&e.button===0&&(e.ctrlKey||e.metaKey)&&e.shiftKey){   /* Ctrl + Mayús + clic: suma o resta esa tarjeta */
     const n=new Set(sels); n.has(c)?n.delete(c):n.add(c); setSel([...n]); closeNmenu(); setReframe(null); e.preventDefault(); return;
   }
+  const wasSel=!!c&&sels.has(c); downSel=wasSel;
   if(sels.has(c)&&sels.size>1) sel=c; else select(c); if(reading||!c) return;
-  const mode=e.target.closest('.c-rsz')?'rsz':(e.target.closest('.c-head')&&!e.target.closest('.c-menu')&&!(c.fold&&false))?'drag':null;
+  const lzDrag=e.pointerType==='touch'&&!!bCanvas.dataset.lz&&wasSel&&!reframe&&!e.target.closest('button,.c-rsz');   /* zoom bajo: la tarjeta ya seleccionada se arrastra desde cualquier punto */
+  const mode=e.target.closest('.c-rsz')?'rsz':((e.target.closest('.c-head')&&!e.target.closest('.c-menu'))||lzDrag)?'drag':null;
   if(reframe&&reframe!==c) setReframe(null);
   const pim=!mode&&e.target.closest('.c-img img');
   if(pim&&(e.pointerType==='mouse'||reframe===c)&&c.imgFit!=='contain'&&!e.altKey) return startPan(e,c,pim);   /* arrastrar la imagen = encuadrarla */
   if(!mode) return; closeNmenu();
   let src=sels.has(c)?[...sels]:[c], el2=el_, c2=c;
   if(e.altKey&&mode==='drag') ({src,el2,c2}=cloneDrag(src,c));   /* Alt: se arrastra una copia; con Mayús además se ancla */
-  gest={mode,c:c2,id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,ox:c.x,oy:c.y,ow:c.w,oh:c.h,sx:bView.scrollLeft,sy:bView.scrollTop,moved:false,shift:e.shiftKey,alt:e.altKey&&mode==='rsz'&&e.pointerType==='mouse',items:src.map(o=>({o,ox:o.x,oy:o.y,vx:o.x,vy:o.y,tx:o.x,ty:o.y}))};
+  gest={body:lzDrag&&mode==='drag'&&!e.target.closest('.c-head'),lock:coarse.matches&&mode==='rsz'&&!!c.img&&!plain(c.html),mode,c:c2,id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,ox:c.x,oy:c.y,ow:c.w,oh:c.h,sx:bView.scrollLeft,sy:bView.scrollTop,moved:false,shift:e.shiftKey,alt:e.altKey&&mode==='rsz'&&e.pointerType==='mouse',items:src.map(o=>({o,ox:o.x,oy:o.y,vx:o.x,vy:o.y,tx:o.x,ty:o.y}))};
   if(mode==='rsz'&&c.fold){ gest=null; return; }
   el2.setPointerCapture(e.pointerId); el2.classList.add(mode==='drag'?'drag':'rsz'); e.preventDefault();
 });
@@ -1877,7 +1934,7 @@ bCanvas.addEventListener('pointermove',e=>{
 });
 const endGest=()=>{
   if(mq){ mq=null; bBox.classList.remove('on'); }
-  if(!gest) return; const g=gest; gest=null; if(!g.moved) lastG={c:g.c,mode:g.mode,t:performance.now()};
+  if(!gest) return; const g=gest; gest=null; if(!g.moved) lastG={c:g.c,mode:g.mode,body:g.body,t:performance.now()};
   const e=cardEl(g.c); e?.classList.remove('drag','rsz'); gX.classList.remove('on'); gY.classList.remove('on');
   if(g.moved){
     movedAt=performance.now(); board.updated=Date.now(); persist(); if(e) refit(e);
@@ -1909,7 +1966,9 @@ bCanvas.addEventListener('click',e=>{
   if(e.target.closest('.c-done')){ if(c.shape==='task'){ buzz(8); c.done=!c.done; c.updated=Date.now(); paintCard(c); persist(c); } return; }
   if(e.target.closest('.c-tab')){ if(c.shape==='tab'){ c.fold=!c.fold; paintCard(c); sizeCanvas(); persist(c); moveMag(); } return; }
   if(e.target.closest('.c-rsz')||lg?.mode==='rsz'){ const n=performance.now(); if(!reading&&rszTap.c===c&&n-rszTap.t<400){ rszTap.c=null; fitCard(c); } else rszTap={c,t:n}; return; }   /* doble toque en la esquina: ajustar al contenido */
+  if(lg?.body&&!reading){ editCard(c); return; }   /* zoom bajo: tocar la tarjeta ya seleccionada la abre */
   if(reading||lg||e.target.closest('.c-head')) return;
+  if(bCanvas.dataset.lz&&!downSel) return;   /* zoom bajo: el primer toque solo selecciona */
   editCard(c);
 });
 bCanvas.addEventListener('dblclick',e=>{ if(e.target!==bCanvas||reading) return; const r=bCanvas.getBoundingClientRect(); addCard((e.clientX-r.left)/bZ-130,(e.clientY-r.top)/bZ-20); });
@@ -1946,7 +2005,7 @@ function startPan(e,c,im){
     if(p.moved){ movedAt=performance.now(); c.updated=Date.now(); persist(c); } };
   im.addEventListener('pointermove',mv); im.addEventListener('pointerup',up); im.addEventListener('pointercancel',up);
 }
-let rszTap={c:null,t:0}, lastG=null;
+let rszTap={c:null,t:0}, lastG=null, downSel=false;
 function fitCard(c){   /* alto = lo que ocupa el texto (el ancho no cambia) */
   const e=cardEl(c); if(!e||c.fold) return;
   if(!plain(c.html)&&!c.img){ c.h=Math.max(90,c.w); c.updated=Date.now(); paintCard(c); sizeCanvas(); moveMag(); persist(c); return; }   /* vacía: cuadrada */
@@ -2033,11 +2092,22 @@ function openCardMenu(c,btn){
 }
 const imgIn=document.createElement('input'); imgIn.type='file'; imgIn.accept='image/*'; imgIn.hidden=true; app.append(imgIn); let imgFor=null;
 imgIn.addEventListener('change',()=>{ const f=imgIn.files[0], c=imgFor; imgFor=null; imgIn.value=''; if(f&&c) setCardImg(c,f); });
+/* Tamaño predeterminado de una tarjeta solo-imagen: ancho por orientación (sin ampliar imágenes pequeñas), proporción entre 1:2 y 2:1,
+   y nunca más grande que ~85 % del área visible. Si la tarjeta ya tenía imagen, se respeta su ancho. */
+function imgCardBox(c,ar,nw,keepW){
+  const a=Math.min(2,Math.max(.5,ar)), chrome=44+(c.shape==='task'?38:0);
+  let w=keepW?c.w:(ar>1.15?300:ar<.87?240:260);
+  if(!keepW&&nw) w=Math.min(w,Math.round(nw)+16);
+  w=Math.max(150,Math.min(w,Math.floor(bView.clientWidth/bZ*.85)));
+  let h=Math.round((w-16)/a)+chrome; const hmax=Math.max(120,Math.floor(bView.clientHeight/bZ*.8));
+  if(h>hmax){ h=hmax; w=Math.max(150,Math.round((h-chrome)*a)+16); h=Math.round((w-16)/a)+chrome; }
+  return {w,h:Math.max(120,h)};
+}
 async function setCardImg(c,f){
   try{
-    const u=await fileToURL(f,CARD_STEPS,300000), ar=await imgAR(u), old={img:c.img,iar:c.iar,imgFit:c.imgFit,imgX:c.imgX,imgY:c.imgY,h:c.h};
+    const u=await fileToURL(f,CARD_STEPS,300000), dm=await imgDim(u), ar=dm.ar, old={img:c.img,iar:c.iar,imgFit:c.imgFit,imgX:c.imgX,imgY:c.imgY,h:c.h};
     Object.assign(c,{img:u,iar:ar,imgFit:'cover',imgX:50,imgY:50,updated:Date.now()});
-    if(!plain(c.html)) c.h=Math.max(120,Math.min(520,Math.round((c.w-16)/ar)+44+(c.shape==='task'?38:0)));   /* sin texto, la tarjeta toma la proporción de la imagen */
+    if(!plain(c.html)){ const b=imgCardBox(c,ar,dm.w,!!old.img); c.w=b.w; c.h=b.h; }   /* sin texto, la tarjeta toma la proporción de la imagen */
     persist(c); await lastWrite;
     if(!canStore){ Object.assign(c,old); persist(c); return toast('No hay espacio para la imagen.'); }
     paintCard(c); sizeCanvas(); moveMag(); toast('Imagen añadida.');
@@ -2061,6 +2131,7 @@ const isImg=f=>/^image\//.test(f.type)||/\.(heic|heif|avif|webp|png|jpe?g|gif|bm
 const imgFileOf=dt=>[...(dt?.files||[])].find(isImg);
 const imgErr=f=>toast(/hei[cf]/i.test((f?.type||'')+(f?.name||''))?'Este navegador no puede leer HEIC. Prueba con JPG o PNG.':'No se pudo leer la imagen.');
 const CARD_STEPS=[[1200,.82],[1000,.74],[760,.64],[560,.55]];
+const imgDim=u=>new Promise(ok=>{ const i=new Image(); i.onload=()=>ok({ar:i.naturalWidth/i.naturalHeight||1.333,w:i.naturalWidth||0}); i.onerror=()=>ok({ar:1.333,w:0}); i.src=u; });
 const imgAR=u=>new Promise(ok=>{ const i=new Image(); i.onload=()=>ok(i.naturalWidth/i.naturalHeight||1.333); i.onerror=()=>ok(1.333); i.src=u; });
 const imgNew=document.createElement('input'); imgNew.type='file'; imgNew.accept='image/*'; imgNew.hidden=true; app.append(imgNew); let newAt=null;
 imgNew.addEventListener('change',()=>{ const f=imgNew.files[0], p=newAt; newAt=null; imgNew.value=''; if(f&&isImg(f)) setCardImg(addCard(p?.[0],p?.[1]),f); });
@@ -2075,7 +2146,9 @@ bTitle.addEventListener('blur',()=>{ if(board&&!bTitle.value.trim()){ board.titl
 
 /* Zoom del lienzo (PC): fluido; botones, Ctrl+rueda y «Ajustar» */
 let zT=0, zTarget=1, fitT=0; const fitBtn=$('bFit');
-function applyZ(z){ bZ=z; bCanvas.style.zoom=z; sizeCanvas(); $('bPct').textContent=Math.round(z*100)+'%'; moveMag(); }
+const LZ=.5, zMin=()=>coarse.matches?.15:.05;   /* en táctil, el zoom no baja tanto como para volver todo inútil */
+function syncZ(z){ bCanvas.style.setProperty('--bz',z); if(coarse.matches&&z<LZ) bCanvas.dataset.lz='1'; else delete bCanvas.dataset.lz; }
+function applyZ(z){ bZ=z; bCanvas.style.zoom=z; syncZ(z); sizeCanvas(); $('bPct').textContent=Math.round(z*100)+'%'; moveMag(); }
 function setZoom(z,cx,cy){
   const r=bView.getBoundingClientRect(); cx??=r.left+r.width/2; cy??=r.top+r.height/2;
   const px=(bView.scrollLeft+cx-r.left)/bZ, py=(bView.scrollTop+cy-r.top)/bZ;
@@ -2085,11 +2158,11 @@ function tween(ms,fn){
   cancelAnimationFrame(zT); if(calm.matches){ fn(1); return; }
   const t0=performance.now(); (function f(t){ const k=Math.min(1,(t-t0)/ms); fn(1-Math.pow(1-k,3)); if(k<1) zT=requestAnimationFrame(f); })(t0);
 }
-function zoomTo(z,cx,cy,ms=340){ z=zTarget=Math.min(2,Math.max(.05,z)); const f=bZ; tween(ms,e=>setZoom(f*Math.pow(z/f,e),cx,cy)); }
+function zoomTo(z,cx,cy,ms=340){ z=zTarget=Math.min(2,Math.max(zMin(),z)); const f=bZ; tween(ms,e=>setZoom(f*Math.pow(z/f,e),cx,cy)); }
 function fitZoom(){
   const cs=board.cards; if(!cs.length) return zoomTo(1);
   const x0=Math.min(...cs.map(c=>c.x)), y0=Math.min(...cs.map(c=>c.y)), x1=Math.max(...cs.map(c=>c.x+c.w)), y1=Math.max(...cs.map(c=>c.y+eh(c)));
-  const z=zTarget=Math.min(1.5,(bView.clientWidth-96)/(x1-x0),(bView.clientHeight-170)/(y1-y0)), f=bZ, ax=bView.scrollLeft, ay=bView.scrollTop;
+  const z=zTarget=Math.max(zMin(),Math.min(1.5,(bView.clientWidth-96)/(x1-x0),(bView.clientHeight-170)/(y1-y0))), f=bZ, ax=bView.scrollLeft, ay=bView.scrollTop;
   const sx=Math.max(0,x0*z-(bView.clientWidth-(x1-x0)*z)/2), sy=Math.max(0,y0*z-(bView.clientHeight-(y1-y0)*z)/2);
   tween(560,e=>{ applyZ(f*Math.pow(z/f,e)); bView.scrollLeft=ax+(sx-ax)*e; bView.scrollTop=ay+(sy-ay)*e; });
 }
@@ -2125,7 +2198,7 @@ bView.addEventListener('touchmove',e=>{
   if(!pz||pz.end||e.touches.length!==2) return;
   if(e.cancelable) e.preventDefault();
   const [mx,my]=tMid(e.touches); pz.mx=mx; pz.my=my;
-  pz.tz=zTarget=Math.min(2,Math.max(.05,pz.z*tDist(e.touches)/pz.d));
+  pz.tz=zTarget=Math.min(2,Math.max(zMin(),pz.z*tDist(e.touches)/pz.d));
 },{passive:false});
 ['touchend','touchcancel'].forEach(t=>bView.addEventListener(t,e=>{ if(e.touches.length<2) pinchEnd(); }));
 bView.addEventListener('gesturestart',e=>e.preventDefault());   /* iOS: sin zoom de página sobre el tablero */
