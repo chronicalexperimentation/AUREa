@@ -507,7 +507,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
     <div class="p-body" id="list"></div>
     <div class="p-foot" id="panelFoot">
     <button id="trashToggle" type="button"><svg viewBox="0 0 20 20"><path d="M3.500 5.500h13M8 5V3.500h4V5M5.500 5.500l.8 11h7.400l.8-11"/></svg><span id="trashLabel">Papelera</span></button><button class="icon-btn" id="setToggle" type="button" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5l1.100 2.200 2.400-.8.8 2.400 2.200 1.100-.9 2.300.9 2.300-2.200 1.100-.8 2.400-2.400-.8L10 17.500l-1.100-2.200-2.400.8-.8-2.400-2.200-1.100.9-2.300-.9-2.300 2.200-1.100.8-2.400 2.400.8z"/></svg></button></div>
-    <p class="note-local">Tus notas se guardan solo en este dispositivo.</p>
+    <p class="note-local">Tus notas se guardan en este dispositivo; con Google se sincronizan.</p>
   </aside>
 
   <div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button type="button" id="toastBtn">Deshacer</button></div>
@@ -522,7 +522,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-import { getFirestore, collection, doc, setDoc, onSnapshot, enableIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyDI3BoH-rAVqzzXr0RsLBt8zUO8TaouCZA",
@@ -535,16 +535,25 @@ const firebaseConfig = {
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
-const db = getFirestore(fbApp);
-enableIndexedDbPersistence(db).catch(() => {});
+let db;
+try { db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (_) { db = getFirestore(fbApp); }
+
+const PKEY = 'aurea.purged.v1';          /* ids eliminados para siempre, pendientes de «lápida» en la nube */
+const MAX_DOC = 900000;                  /* Firestore limita cada documento a 1 MiB */
+const readPurged = () => { try { const a = JSON.parse(localStorage.getItem(PKEY)); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
+const writePurged = a => { try { localStorage.setItem(PKEY, JSON.stringify(a)); } catch (_) {} };
+const stampOf = n => Math.max(+n?.updated || 0, +n?.deleted || 0);
 
 const cloud = window.__aureaCloud = {
   user: null,
   status: 'Sin conectar',
+  ready: false,            /* true cuando ya llegó el primer estado del servidor */
   onSync: null,
   onAuthUi: null,
   _unsub: null,
   _pending: new Map(),
+  _rs: new Map(),          /* id -> sello (updated/deleted) conocido en la nube */
   _timer: 0,
 
   async login() {
@@ -552,28 +561,46 @@ const cloud = window.__aureaCloud = {
   },
   async logout() {
     if (this._unsub) { this._unsub(); this._unsub = null; }
-    this._pending.clear();
+    clearTimeout(this._timer);
+    this._pending.clear(); this._rs.clear(); this.ready = false;
     await signOut(auth);
   },
   queue(note) {
-    if (!this.user || !note?.id) return;
+    if (!this.user || !this.ready || !note?.id || note.kind === 'card') return;
     this._pending.set(note.id, note);
     clearTimeout(this._timer);
     this._timer = setTimeout(() => this.flush(), 600);
   },
-  async flush(allNotes) {
-    if (!this.user) return;
-    if (Array.isArray(allNotes)) {
-      for (const n of allNotes) if (n?.id) this._pending.set(n.id, n);
+  async _purgeSend() {
+    if (!this.user || !this.ready) return;
+    const ids = readPurged(); if (!ids.length) return;
+    const left = [], now = Date.now(), uid = this.user.uid;
+    for (const id of ids) {
+      try {
+        await setDoc(doc(db, 'users', uid, 'notes', id),
+          { id, title: '', html: '', cards: [], kind: 'note', pinned: false, created: now, updated: now, deleted: now, purged: true });
+      } catch (_) { left.push(id); }
     }
+    writePurged(left);
+  },
+  async flush(allNotes) {
+    if (!this.user || !this.ready) return;
+    if (Array.isArray(allNotes)) {
+      /* solo sube lo que es más nuevo que lo que hay en la nube, o no existe allí */
+      for (const n of allNotes) {
+        if (!n?.id || n.kind === 'card') continue;
+        if (stampOf(n) > (this._rs.get(n.id) ?? -1)) this._pending.set(n.id, n);
+      }
+    }
+    await this._purgeSend();
     if (!this._pending.size) return;
-    const batch = [...this._pending.values()];
+    const uid = this.user.uid, batch = [...this._pending.values()];
     this._pending.clear();
     this.status = 'Sincronizando…';
     this.onAuthUi?.();
-    try {
-      for (const n of batch) {
-        const ref = doc(db, 'users', this.user.uid, 'notes', n.id);
+    let failed = 0, big = 0;
+    for (const n of batch) {
+      try {
         const payload = {
           id: n.id,
           title: n.title || 'Sin título',
@@ -585,42 +612,63 @@ const cloud = window.__aureaCloud = {
           kind: n.kind === 'board' ? 'board' : 'note',
           cards: n.kind === 'board' ? (n.cards || []) : []
         };
-        await setDoc(ref, payload, { merge: true });
+        if (JSON.stringify(payload).length > MAX_DOC) { big++; continue; }
+        await setDoc(doc(db, 'users', uid, 'notes', n.id), payload, { merge: true });
+        this._rs.set(n.id, stampOf(payload));
+      } catch (_) {
+        failed++; this._pending.set(n.id, n);    /* solo se reintenta la que falló */
       }
-      this.status = 'Sincronizado con Google';
-    } catch (_) {
-      for (const n of batch) this._pending.set(n.id, n);
+    }
+    if (failed) {
       this.status = 'Pendiente (sin conexión o error)';
+      clearTimeout(this._timer); this._timer = setTimeout(() => this.flush(), 15000);
+    } else if (big) {
+      this.status = `Sincronizado, salvo ${big} nota(s) demasiado grande(s) (¿muchas imágenes?)`;
+    } else {
+      this.status = 'Sincronizado con Google';
     }
     this.onAuthUi?.();
   }
 };
+Object.assign(cloud, window.__aureaHooks || {});   /* el script de la app ya corrió antes que este módulo */
 
 onAuthStateChanged(auth, (user) => {
   if (cloud._unsub) { cloud._unsub(); cloud._unsub = null; }
+  clearTimeout(cloud._timer);
+  cloud._pending.clear(); cloud._rs.clear(); cloud.ready = false;
   cloud.user = user || null;
   if (!user) {
     cloud.status = 'Sin conectar';
     cloud.onAuthUi?.();
     return;
   }
-  cloud.status = 'Conectado · escuchando cambios';
+  cloud.status = 'Conectado · sincronizando…';
   cloud.onAuthUi?.();
-  if (window.__aureaGetNotes) cloud.flush(window.__aureaGetNotes());
 
+  let first = true;
   const colRef = collection(db, 'users', user.uid, 'notes');
-  cloud._unsub = onSnapshot(colRef, (snap) => {
+  cloud._unsub = onSnapshot(colRef, { includeMetadataChanges: true }, (snap) => {
+    const mine = readPurged(), skip = new Set(mine);
     const remote = [];
     snap.docChanges().forEach((ch) => {
-      if (ch.type === 'added' || ch.type === 'modified') {
-        const d = ch.doc.data();
-        remote.push({
-          ...d,
-          kind: d.kind === 'board' ? 'board' : undefined
-        });
-      }
+      if (ch.type === 'removed') { cloud._rs.delete(ch.doc.id); return; }
+      const d = ch.doc.data();
+      cloud._rs.set(ch.doc.id, stampOf(d));
+      if (skip.has(ch.doc.id)) return;
+      remote.push({ ...d, kind: d.kind === 'board' ? 'board' : undefined });
     });
     if (remote.length && cloud.onSync) cloud.onSync(remote);
+    /* Solo cuando el servidor respondió (no la caché) comparamos y subimos lo local más nuevo */
+    if (first && !snap.metadata.fromCache) {
+      first = false;
+      cloud.ready = true;
+      cloud.status = 'Sincronizado con Google';
+      cloud.onAuthUi?.();
+      cloud.flush(window.__aureaGetNotes ? window.__aureaGetNotes() : []);
+    }
+  }, (err) => {
+    cloud.status = 'Error de sincronización (' + (err?.code || 'desconocido') + ')';
+    cloud.onAuthUi?.();
   });
 });
 </script>
@@ -645,16 +693,33 @@ try{
   if(raw){ const d=JSON.parse(raw); if(d && Array.isArray(d.notes)) data=d; }
 }catch(e){ canStore=false; }
 let saveTimer=0, warned=false;
+/* Marca una nota como eliminada para siempre; la nube recibe una «lápida» para que no reaparezca */
+function markPurged(id){
+  try{ const p=JSON.parse(localStorage.getItem('aurea.purged.v1'))||[]; if(!p.includes(id)){ p.push(id); localStorage.setItem('aurea.purged.v1',JSON.stringify(p)); } }catch(e){}
+  window.__aureaCloud?._purgeSend?.();
+}
+const sigOf=n=>n.updated+'|'+n.deleted+'|'+(n.pinned?1:0);
+const sent=new Map(data.notes.map(n=>[n.id,sigOf(n)]));   /* lo último que se encoló a la nube */
 function persist(changedNote){
   clearTimeout(saveTimer); saveTimer=0;
+  if(changedNote && changedNote.kind==='card'){   /* una tarjeta se sincroniza dentro de su tablero */
+    const b=data.notes.find(x=>x.kind==='board'&&x.cards?.includes(changedNote));
+    if(b) b.updated=Math.max(Date.now(),b.updated||0);
+    changedNote=b||null;
+  }
   try{ localStorage.setItem(KEY, JSON.stringify(data)); canStore=true; }
   catch(e){ canStore=false; }
   if(!canStore && !warned){ warned=true; toast('Este navegador no deja guardar. Las notas se perderán al cerrar.'); }
-  if(changedNote) window.__aureaCloud?.queue(changedNote);
+  const cl=window.__aureaCloud;
+  if(cl){
+    if(changedNote && typeof changedNote.id==='string'){ sent.set(changedNote.id,sigOf(changedNote)); cl.queue(changedNote); }
+    /* red de seguridad: cualquier nota cuyo sello cambió desde el último envío */
+    for(const n of data.notes){ const sg=sigOf(n); if(sent.get(n.id)!==sg){ sent.set(n.id,sg); cl.queue(n); } }
+  }
 }
 const saveSoon = n => { clearTimeout(saveTimer); saveTimer=setTimeout(()=>persist(n),300); };
 addEventListener('pagehide', persist);
-document.addEventListener('visibilitychange', () => { if(document.hidden) persist(); });
+document.addEventListener('visibilitychange', () => { if(document.hidden){ persist(); window.__aureaCloud?.flush(); } });
 
 /* ================= Ajustes ================= */
 const SKEY='aurea.settings.v1', SIZES=[16,18,20,23];
@@ -674,7 +739,7 @@ function applySt(){
 }
 
 /* La papelera se vacía sola a los 30 días */
-{ const lim=Date.now()-30*864e5; data.notes=data.notes.filter(n=>!n.deleted||n.deleted>lim); }
+{ const lim=Date.now()-30*864e5; for(const n of data.notes) if(n.deleted&&n.deleted<=lim) markPurged(n.id); data.notes=data.notes.filter(n=>!n.deleted||n.deleted>lim); }
 
 let current=null;
 const alive = () => data.notes.filter(n=>!n.deleted).sort((a,b)=>b.updated-a.updated);
@@ -801,7 +866,7 @@ function createNote(){
   const ctx=document.createElement('canvas').getContext('2d'); ctx.font=font;
   const textW=Math.min(ctx.measureText(title).width+2, src.width);
 
-  openNote(note); persist();
+  openNote(note); persist(note);
   if(!calm.matches) editorScreen.classList.add('flying');
   show(editorScreen);
   menuBtn.classList.remove('show','faint');
@@ -1217,7 +1282,7 @@ function openNmenu(n,btn){
   if(!calm.matches) m.animate([{opacity:0,transform:'scale(.94) translateY(-4px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});
   nmenu=m; setTimeout(()=>document.addEventListener('pointerdown',outsideMenu,true));
 }
-function pinNote(n){ flip(()=>{ n.pinned=!n.pinned; persist(); drawList(); }); toast(n.pinned?'Nota fijada.':'Nota sin fijar.'); }
+function pinNote(n){ flip(()=>{ n.pinned=!n.pinned; n.updated=Date.now(); persist(n); drawList(); }); toast(n.pinned?'Nota fijada.':'Nota sin fijar.'); }
 
 /* ---------- Historial de versiones (local, 20 por nota) ---------- */
 const VKEY='aurea.versions.v1', VMAX=20, VGAP=5*60e3;
@@ -1330,7 +1395,7 @@ function popMenu(items,btn,host,right){   /* menú flotante genérico; items: [t
 }
 function newBoard(){
   const now=Date.now(), b={id:uid(),kind:'board',title:'Tablero',html:'',created:now,updated:now,deleted:null,cards:[]};
-  data.notes.push(b); persist(); returnTo=null; closePanel(false); openBoard(b);
+  data.notes.push(b); persist(b); returnTo=null; closePanel(false); openBoard(b);
 }
 function openBoard(b){
   if(reading) setReading(false,true);
@@ -1460,7 +1525,7 @@ bCanvas.addEventListener('pointerup',endGest); bCanvas.addEventListener('pointer
 bCanvas.addEventListener('click',e=>{
   const e_=e.target.closest('.card'); if(!e_||performance.now()-movedAt<80) return; const c=cardOf(e_); if(!c) return;
   const mb=e.target.closest('.c-menu'); if(mb) return openCardMenu(c,mb);
-  if(e.target.closest('.c-tab')){ if(c.shape==='tab'){ c.fold=!c.fold; paintCard(c); sizeCanvas(); persist(); moveMag(); } return; }
+  if(e.target.closest('.c-tab')){ if(c.shape==='tab'){ c.fold=!c.fold; paintCard(c); sizeCanvas(); persist(c); moveMag(); } return; }
   if(reading||e.target.closest('.c-head,.c-rsz')) return;
   editCard(c);
 });
@@ -1507,16 +1572,16 @@ function delCard(c){
   const done=()=>{ e?.remove(); sizeCanvas(); };
   if(e&&!calm.matches) e.animate([{opacity:1,transform:e.style.transform},{opacity:0,transform:e.style.transform+' scale(.95)'}],{duration:240,easing:EASE,fill:'forwards'}).onfinish=done; else done();
   board.updated=Date.now(); persist();
-  toast('Tarjeta borrada.',()=>{ board.cards.splice(Math.min(i,board.cards.length),0,c); makeCard(c); sizeCanvas(); persist(); });
+  toast('Tarjeta borrada.',()=>{ board.cards.splice(Math.min(i,board.cards.length),0,c); makeCard(c); sizeCanvas(); persist(c); });
 }
 function openCardMenu(c,btn){
   const sw=el('div','cm-row'), sh=el('div','cm-row');
   COLORS.forEach((k,i)=>{ const b=el('button','cm-sw'); b.style.background=`var(--k-${k})`; b.title=CNAME[i]; b.setAttribute('aria-label',CNAME[i]); b.setAttribute('aria-pressed',c.c===k);
-    b.onclick=()=>{ c.c=k; paintCard(c); [...sw.children].forEach((x,j)=>x.setAttribute('aria-pressed',COLORS[j]===k)); persist(); }; sw.append(b); });
+    b.onclick=()=>{ c.c=k; paintCard(c); [...sw.children].forEach((x,j)=>x.setAttribute('aria-pressed',COLORS[j]===k)); persist(c); }; sw.append(b); });
   SHAPES.forEach((k,i)=>{ const b=el('button','cm-sh',SNAME[i]); b.setAttribute('aria-pressed',c.shape===k);
-    b.onclick=()=>{ c.shape=k; if(k!=='tab') c.fold=false; paintCard(c); sizeCanvas(); [...sh.children].forEach((x,j)=>x.setAttribute('aria-pressed',SHAPES[j]===k)); persist(); }; sh.append(b); });
+    b.onclick=()=>{ c.shape=k; if(k!=='tab') c.fold=false; paintCard(c); sizeCanvas(); [...sh.children].forEach((x,j)=>x.setAttribute('aria-pressed',SHAPES[j]===k)); persist(c); }; sh.append(b); });
   const items=[sw,sh,[c.img?'Cambiar imagen':'Añadir imagen',()=>{ imgFor=c; imgIn.click(); }]];
-  if(c.img) items.push(['Quitar imagen',()=>{ c.img=null; paintCard(c); persist(); }]);
+  if(c.img) items.push(['Quitar imagen',()=>{ c.img=null; paintCard(c); persist(c); }]);
   items.push(['Duplicar',()=>dupCard(c)],['Borrar',()=>delCard(c)]);
   popMenu(items,btn,boardScreen,true);
 }
@@ -1528,8 +1593,8 @@ imgIn.addEventListener('change',async()=>{
     if(!im) im=await new Promise((ok,no)=>{ const r=new FileReader(); r.onerror=no; r.onload=()=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=r.result; }; r.readAsDataURL(f); });
     const k=Math.min(1,720/Math.max(im.width,im.height)), cv=document.createElement('canvas'); cv.width=Math.round(im.width*k); cv.height=Math.round(im.height*k);
     cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
-    const old=c.img; c.img=cv.toDataURL('image/jpeg',.82); persist();
-    if(!canStore){ c.img=old; persist(); toast('No hay espacio para la imagen.'); } else{ paintCard(c); toast('Imagen añadida.'); }
+    const old=c.img; c.img=cv.toDataURL('image/jpeg',.82); persist(c);
+    if(!canStore){ c.img=old; persist(c); toast('No hay espacio para la imagen.'); } else{ paintCard(c); toast('Imagen añadida.'); }
   }catch(_){ toast('No se pudo leer la imagen.'); }
   imgIn.value='';
 });
@@ -1944,12 +2009,12 @@ function drawList(){
     row.append(open);
     if(inTrash){
       const back=el('button','icon-btn restore','Restaurar');
-      back.onclick=()=>exitRow(n.id,()=>{ n.deleted=null; persist(); drawList(); });
+      back.onclick=()=>exitRow(n.id,()=>{ n.deleted=null; n.updated=Date.now(); persist(n); drawList(); });
       const kill=el('button','icon-btn'); kill.innerHTML=ICON_TRASH; kill.setAttribute('aria-label',`Eliminar «${n.title}» para siempre`);
       let armed=0;
       kill.onclick=()=>{
         if(!armed){ kill.className='icon-btn confirm'; kill.textContent='¿Eliminar?'; armed=setTimeout(()=>drawList(),3000); return; }
-        clearTimeout(armed); exitRow(n.id,()=>{ data.notes=data.notes.filter(x=>x!==n); delete vers[n.id]; saveVers(); persist(); drawList(); });
+        clearTimeout(armed); exitRow(n.id,()=>{ data.notes=data.notes.filter(x=>x!==n); delete vers[n.id]; saveVers(); markPurged(n.id); persist(); drawList(); });
       };
       row.append(back,kill);
     }else{
@@ -1976,9 +2041,9 @@ function doRemove(n){
     if(other){ if(screen===editorScreen) openNote(other); else current=null; }
     else { current=null; data.last=null; closePanel(false); newDraft(); }
   }
-  persist(); if(app.classList.contains('panel-open')) drawList();
+  persist(n); if(app.classList.contains('panel-open')) drawList();
   toast('Nota movida a la papelera', ()=>{
-    n.deleted=null; persist();
+    n.deleted=null; n.updated=Date.now(); persist(n);
     if(was){ draftLayer?.destroy(); draftLayer=null; openNote(n); show(editorScreen); showMenu(); app.classList.contains('panel-open') && (editorScreen.inert=true); }
     if(app.classList.contains('panel-open')) drawList();
   });
@@ -2019,7 +2084,7 @@ function drawSettings(){
   const cloudBtn = el('button', 'cloud-btn', cloud?.user ? `Conectado: ${cloud.user.email || 'Google'} · Sincronizar ahora` : 'Conectar con Google para sincronizar');
   cloudBtn.onclick = async () => {
     if (!cloud) return;
-    if (cloud.user) { await cloud.flush(data.notes); toast('Sincronización actualizada.'); }
+    if (cloud.user) { if (!cloud.ready) { toast('Esperando conexión con la nube…'); return; } await cloud.flush(data.notes); toast(cloud.status); }
     else {
       try { await cloud.login(); toast('Cuenta de Google conectada.'); }
       catch (err) { toast('Error al iniciar sesión: ' + (err?.code || 'revisa el dominio')); }
@@ -2034,7 +2099,20 @@ function drawSettings(){
     seg('Lectura','font',[['aurea','Clásica','font-family:var(--brand)'],['sans','Sans','font-family:Arial,Helvetica,sans-serif'],['humanist','Humanista','font-family:"EB Garamond",Garamond,serif;font-size:15.5px']]),
     seg('Tamaño de letra','size',[[0,'A','font-size:12px','Pequeño'],[1,'A','font-size:15px','Mediano'],[2,'A','font-size:18px','Grande'],[3,'A','font-size:21px','Muy grande']]),
     el('h3','','Escritura'),
-    ...
+    sw('Modo enfoque','Atenúa todo salvo lo que estás escribiendo','focus'),
+    sw('Máquina de escribir','Mantiene la línea activa a media altura','tw'),
+    sw('Tinta que se desvanece','Las palabras nuevas aparecen con suavidad','ink'),
+    sw('Contador de palabras','Muestra cuántas palabras tiene la nota','count'),
+    seg('Al abrir','start',[['last','Última nota'],['new','Nota nueva']]),
+    el('h3','','Copias'),
+    act('Exportar todas las notas', st.lastBackup?`Última copia: ${when(st.lastBackup)}`:'Descarga un archivo .json con todo', exportAll),
+    act('Importar una copia','Añade o actualiza notas desde un archivo .json',()=>picker.click()),
+    act('Exportar esta nota (.md)','Como Markdown',()=>{ if(!current) return toast('Abre una nota primero.'); exportNote(); }),
+    act('Guardar esta nota como PDF','Abre el diálogo de impresión',()=>{ if(!current) return toast('Abre una nota primero.'); closePanel(false); exportPdf(); }),
+    el('p','note-local','Tus notas se guardan en este dispositivo. Conecta Google para sincronizarlas entre tus dispositivos.')
+  );
+  list.append(box);
+}
 async function saveFile(name,type,text){
   const f=new File([text],name,{type});
   try{ if(lastPointer==='touch' && navigator.canShare?.({files:[f]})){ await navigator.share({files:[f]}); return true; } }
@@ -2195,27 +2273,52 @@ Promise.race([document.fonts?.ready ?? Promise.resolve(), wait(1200)]).then(intr
 window.__aureaGetNotes = () => data.notes;
 function applyRemoteNotes(remote){
   const num=v=>Number.isFinite(v)?v:0, stamp=n=>Math.max(num(n.updated),num(n.deleted));
+  const lim=Date.now()-30*864e5, bump=[];
   let changed=false;
   for(const x of remote){
-    if(!x || typeof x.id!=='string' || typeof x.html!=='string') continue;
-    const inc={id:x.id.slice(0,40), title:String(x.title||'Sin título').slice(0,140), html:clean(x.html), created:num(x.created)||Date.now(), updated:num(x.updated)||Date.now(), deleted:num(x.deleted)||null, pinned:!!x.pinned, kind:x.kind==='board'?'board':undefined, cards:x.kind==='board'?cleanCards(x.cards):undefined};
-    const mine=data.notes.find(n=>n.id===inc.id);
-    if(!mine){ data.notes.push(inc); changed=true; }
+    if(!x || typeof x.id!=='string') continue;
+    const id=x.id.slice(0,40);
+    if(x.purged){   /* «lápida»: otro dispositivo la eliminó para siempre */
+      const i=data.notes.findIndex(n=>n.id===id);
+      if(i>=0){ data.notes.splice(i,1); changed=true; try{ delete vers[id]; saveVers(); }catch(_){} }
+      sent.delete(id);
+      continue;
+    }
+    if(typeof x.html!=='string') continue;
+    const mine=data.notes.find(n=>n.id===id);
+    if(!mine && num(x.deleted) && num(x.deleted)<lim){ markPurged(id); continue; }   /* papelera vencida */
+    const inc={id, title:String(x.title||'Sin título').slice(0,140), html:clean(x.html), created:num(x.created)||Date.now(), updated:num(x.updated)||Date.now(), deleted:num(x.deleted)||null, pinned:!!x.pinned, kind:x.kind==='board'?'board':undefined, cards:x.kind==='board'?cleanCards(x.cards):undefined};
+    if(!mine){ data.notes.push(inc); sent.set(id,sigOf(inc)); changed=true; }
     else if(stamp(inc)>stamp(mine)){
-      Object.assign(mine,inc); changed=true;
-      if(mine===current && screen===editorScreen && document.activeElement!==editor) openNote(mine);
-      if(mine===board && screen===boardScreen) openBoard(mine);
+      /* ¿se está editando una tarjeta de este tablero? Las tarjetas se reemplazan por objetos nuevos */
+      const editing=(mine.cards && current && current.kind==='card' && mine.cards.includes(current))?current:null;
+      if(editing && document.activeElement===editor) editing.html=editor.innerHTML;
+      Object.assign(mine,inc); sent.set(id,sigOf(mine)); changed=true;
+      if(editing){
+        const nc=mine.cards?.find(c=>c.id===editing.id);
+        if(!nc){ current=null; if(screen===editorScreen) openBoard(mine); }
+        else if(document.activeElement===editor){ nc.html=editing.html; current=nc; mine.updated=Date.now(); bump.push(mine); }   /* gana lo que estás escribiendo */
+        else { current=nc; if(screen===editorScreen) openNote(nc); }
+      }else{
+        if(mine.deleted && mine===current){   /* la borraron en otro dispositivo mientras estaba abierta */
+          const o=alive().find(n=>n.kind!=='board');
+          if(screen===editorScreen){ if(o) openNote(o); else { current=null; data.last=null; closePanel(false); newDraft(); } }
+          else current=null;
+        }else if(mine===current && screen===editorScreen && document.activeElement!==editor) openNote(mine);
+        if(mine===board && screen===boardScreen) openBoard(mine);
+      }
     }
   }
   if(changed){
     try{ localStorage.setItem(KEY, JSON.stringify(data)); }catch(_){}
     if(app.classList.contains('panel-open') && !inSet && !hist) drawList();
   }
+  for(const m of bump) persist(m);
 }
-if(window.__aureaCloud){
-  window.__aureaCloud.onSync = applyRemoteNotes;
-  window.__aureaCloud.onAuthUi = () => { if(app.classList.contains('panel-open') && inSet) drawList(); };
-}
+/* El módulo de Firebase se ejecuta DESPUÉS de este script (los módulos son diferidos):
+   dejamos los enganches listos y el módulo los recoge al arrancar. */
+window.__aureaHooks = { onSync: applyRemoteNotes, onAuthUi: () => { if(app.classList.contains('panel-open') && inSet) drawList(); } };
+if(window.__aureaCloud) Object.assign(window.__aureaCloud, window.__aureaHooks);
 /* ============ Fin 3.3 ============ */
 })();
 </script>
