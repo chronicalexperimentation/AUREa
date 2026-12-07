@@ -3,4 +3,4 @@
    current : la nota abierta en el editor (o null)
    board   : el tablero abierto (o null)
    screen  : la pantalla visible (elemento .screen) */
-export const S = { data:{notes:[],last:null}, current:null, board:null, screen:null };
+export const S = { data:{notes:[],last:null}, current:null, board:null, screen:null, useIDB:false, draftLayer:null, findOpen:false, lastPointer:'mouse', panelLayer:null, inTrash:false, inSet:false, hist:null, nmenu:null, returnTo:null, cmOpen:false };
