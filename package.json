@@ -5,7 +5,7 @@
   "scripts": {
     "serve": "python3 -m http.server 8000",
     "lint": "eslint .",
-    "test": "node tests/smoke.cjs . && node tests/board.cjs . && node tests/remote.cjs . && node tests/editor.cjs .",
+    "test": "node tests/smoke.cjs . && node tests/board.cjs . && node tests/remote.cjs . && node tests/editor.cjs . && node tests/editor-extra.cjs .",
     "undef": "node tests/undef.cjs"
   },
   "devDependencies": {
