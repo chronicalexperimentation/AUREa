@@ -2,8 +2,8 @@
    Cachea la cáscara (index.html, manifest, iconos) para abrir sin conexión.
    Las peticiones a otros orígenes (Firebase, fuentes, diccionarios) NO se tocan:
    Firestore gestiona su propia caché y los terceros se vendorizarán en la Fase 0/1. */
-const VERSION = 'aurea-shell-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'aurea-shell-v2';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'ui/estilos.css'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
