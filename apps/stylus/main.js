@@ -1,5 +1,7 @@
 import { toast } from '../../ui/toast.js';
 import { buzz } from '../../ui/haptics.js';
+import { clean, cleanCards, cleanGone, COLORS, SHAPES, uid } from '../../core/sanitize.js';
+import { mergeBoardCards, goneEq } from '../../core/merge.js';
 
 (async () => {
 'use strict';
@@ -290,29 +292,6 @@ function createNote(){
 }
 
 /* ================= Modelo del editor ================= */
-const ALLOWED={BLOCKQUOTE:'blockquote',TABLE:'table',TBODY:'tbody',THEAD:'tbody',TR:'tr',TD:'td',TH:'td',P:'p',H2:'h2',UL:'ul',OL:'ol',LI:'li',B:'b',STRONG:'b',I:'i',EM:'i',U:'u',BR:'br',IMG:'img'};
-function clean(html){
-  const src=new DOMParser().parseFromString(String(html||''),'text/html').body;
-  const walk=(from,to)=>{
-    for(const n of from.childNodes){
-      if(n.nodeType===3) to.append(n.data);
-      else if(n.nodeType===1){
-        const tag=ALLOWED[n.tagName];
-        if(!tag){ walk(n,to); continue; }
-        const el=document.createElement(tag);
-        if(tag==='ul' && n.dataset.type==='check') el.dataset.type='check';
-        if(tag==='li' && n.dataset.done==='true') el.dataset.done='true';
-        if(/^(p|h2|li|td|blockquote)$/.test(tag) && /^(center|right|justify)$/.test(n.dataset.align||'')) el.dataset.align=n.dataset.align;
-        if(tag==='li' && /^[12]$/.test(n.dataset.lv||'')) el.dataset.lv=n.dataset.lv;
-        if(tag==='li' && /^(square|diamond|triangle|star)$/.test(n.dataset.bs||'')) el.dataset.bs=n.dataset.bs;
-        if(tag==='p' && /^(s|m|[1-9][05])$/.test(n.dataset.w||'')) el.dataset.w=n.dataset.w;
-        if(tag==='img'){ const u=n.getAttribute('src')||''; if(!/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(u)) continue; el.src=u; el.alt=''; }
-        walk(n,el); to.append(el);
-      }
-    }
-  };
-  const out=document.createElement('div'); walk(src,out); return out.innerHTML;
-}
 const LINE='P,H2,LI,TD,BLOCKQUOTE';
 const lines = () => [...editor.querySelectorAll(':scope>p,:scope>h2,:scope>ul>li,:scope>ol>li,:scope>table>tbody>tr>td,:scope>blockquote')];
 const typeOf = l => l.tagName==='TD' ? 'cell' : l.tagName==='BLOCKQUOTE' ? 'quote' : l.tagName==='P' ? 'p' : l.tagName==='H2' ? 'h' : l.parentElement.tagName==='OL' ? 'number' : l.parentElement.dataset.type==='check' ? 'check' : 'bullet';
@@ -792,9 +771,8 @@ $('findClose').addEventListener('click',closeFind);
 
 /* ================= Tableros ================= */
 const boardScreen=$('boardScreen'), bView=$('bView'), bCanvas=$('bCanvas'), bTitle=$('bTitle'), bMag=$('bMag'), gX=$('gX'), gY=$('gY'), boardBack=$('boardBack');
-const COLORS=['papel','arena','terracota','rosa','salvia','menta','cielo','lavanda'], CNAME=['Papel','Arena','Terracota','Rosa','Salvia','Menta','Cielo','Lavanda'], SHAPES=['plain','task','tab'], SNAME=['Lisa','Tarea','Pestaña'];
+const CNAME=['Papel','Arena','Terracota','Rosa','Salvia','Menta','Cielo','Lavanda'], SNAME=['Lisa','Tarea','Pestaña'];
 const ICON_BOARD='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="6" height="8" rx="1.5"/><rect x="11" y="3" width="6" height="5" rx="1.5"/><rect x="11" y="10" width="6" height="7" rx="1.5"/><rect x="3" y="13" width="6" height="4" rx="1.5"/></svg>';
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const FH=40, GAP=14, SNAP=12, MARGIN=48, coarse=matchMedia('(pointer:coarse)');
 let board=null, sel=null, sels=new Set(), mq=null, bZ=1, snapOn=false, bz=1, gest=null, movedAt=0, keyT=0;
 const eh=c=>c.fold&&c.shape==='tab'?FH:c.h;
@@ -826,39 +804,9 @@ const cardEl=c=>[...bCanvas.children].find(x=>x.dataset?.id===c.id);
 const cardOf=e=>board?.cards.find(c=>c.id===e.dataset.id);
 const boardOf=c=>data.notes.find(b=>b.kind==='board'&&b.cards?.includes(c));
 const firstLine=c=>plain(c.html).split(' · ')[0];
-function cleanCards(a){
-  return (Array.isArray(a)?a:[]).slice(0,500).map(c=>({
-    id:String(c?.id||uid()).slice(0,40), kind:'card', title:'', html:clean(String(c?.html||'<p><br></p>')), updated:+c?.updated||Date.now(), deleted:null,
-    x:Math.max(0,+c?.x||0), y:Math.max(0,+c?.y||0), w:Math.max(150,+c?.w||260), h:Math.max(90,+c?.h||200),
-    c:COLORS.includes(c?.c)?c.c:'papel', shape:c?.shape==='fold'?'task':(SHAPES.includes(c?.shape)?c.shape:'plain'), fold:!!c?.fold, done:!!c?.done, due:+c?.due||null, dueT:!!c?.dueT,
-    img:typeof c?.img==='string'&&c.img.startsWith('data:image/')?c.img:null,
-    imgFit:c?.imgFit==='contain'?'contain':'cover', imgX:Math.max(0,Math.min(100,+c?.imgX>=0?+c.imgX:50)), imgY:Math.max(0,Math.min(100,+c?.imgY>=0?+c.imgY:50)), iar:+c?.iar>.05&&+c.iar<20?+c.iar:null}));
-}
 /* ---- Fusión por tarjeta ----
    Cada tarjeta lleva su sello `updated`; las borradas dejan una «lápida» en board.gone ({id: instante}).
    Así dos dispositivos que editan tarjetas distintas del mismo tablero se suman en vez de pisarse. */
-const GONE_TTL=60*864e5, GONE_MAX=300;
-function cleanGone(g){
-  const out={}, lim=Date.now()-GONE_TTL; if(!g||typeof g!=='object') return out;
-  for(const k of Object.keys(g).slice(0,GONE_MAX*3)){ const t=+g[k]; if(Number.isFinite(t)&&t>lim) out[String(k).slice(0,40)]=t; }
-  const ks=Object.keys(out); if(ks.length>GONE_MAX) for(const k of ks.sort((x,y)=>out[x]-out[y]).slice(0,ks.length-GONE_MAX)) delete out[k];
-  return out;
-}
-const goneEq=(a,b)=>{ a=cleanGone(a); b=cleanGone(b); const k=Object.keys(a); return k.length===Object.keys(b).length && k.every(x=>a[x]===b[x]); };
-function mergeBoardCards(mineCards,mineGone,incCards,incGone){
-  const gone={...cleanGone(incGone)}; for(const [k,t] of Object.entries(cleanGone(mineGone))) gone[k]=Math.max(gone[k]||0,t);
-  const inc=new Map(incCards.map(c=>[c.id,c])), mine=new Map(mineCards.map(c=>[c.id,c]));
-  const live=c=>!(gone[c.id]>=(c.updated||0)), out=[]; let localOnly=false;
-  for(const c of mineCards){
-    const r=inc.get(c.id);
-    if(!r){ if(live(c)){ out.push(c); localOnly=true; } continue; }      /* solo la tengo yo (o ya la borraron allí: lo dice la lápida) */
-    const useR=(r.updated||0)>(c.updated||0);
-    if(live(useR?r:c)){ out.push(useR?r:c); if(!useR && (c.updated||0)>(r.updated||0)) localOnly=true; }
-  }
-  for(const r of incCards) if(!mine.has(r.id) && live(r)) out.push(r);   /* nueva desde otro dispositivo */
-  for(const [k,t] of Object.entries(cleanGone(mineGone))) if(!(cleanGone(incGone)[k]>=t)) localOnly=true;   /* una lápida mía que la nube no tiene */
-  return {cards:out,gone:cleanGone(gone),localOnly};
-}
 function popMenu(items,btn,host,right){   /* menú flotante genérico; items: [texto,acción,desactivado] o nodos */
   closeNmenu(); const m=el('div','nmenu'); m.setAttribute('role','menu');
   for(const it of items){ if(it instanceof Node){ m.append(it); continue; } const b=el('button','',it[0]); b.disabled=!!it[2]; b.onclick=()=>{ closeNmenu(); it[1](); }; m.append(b); }
