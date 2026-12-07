@@ -33,6 +33,9 @@ await apply([mkNote('viejo',{deleted:now-40*864e5,updated:now-40*864e5})]); ns=a
 // 6) datos raros se sanean: id no válido y html con script
 await apply([{id:42,html:'<p>x</p>'},{html:'<p>sin id</p>'},mkNote('xss',{html:'<p>ok</p><script>window.__pwn=1</script><img src=x onerror="window.__pwn=1">'})]); ns=await notes();
 ok(ns.length===1&&ns[0].id==='xss','las entradas sin id válido se descartan'); ok(!/script|onerror/i.test(ns[0].html)&&!(await p.evaluate(()=>window.__pwn)),'el HTML que llega se sanea');
+await apply([mkNote('extra1',{color2:'azul',raro:{a:1}})]);
+const ex=await p.evaluate(()=>window.__aureaTest.getData().notes.find(n=>n.id==='extra1'));
+ok(ex.color2==='azul' && ex.raro===undefined,'conserva campos simples desconocidos y descarta el resto');
 ok(errs.length===0,'sin errores de página/consola'+(errs.length?': '+errs.slice(0,3).join(' | '):''));
 await b.close(); srv.close(); console.log(fails?`\n${fails} fallo(s)`:'\nTodo en verde'); process.exit(fails?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });
