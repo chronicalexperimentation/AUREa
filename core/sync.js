@@ -2,6 +2,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+import { setCloud, hooks, ready } from './cloud.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyDI3BoH-rAVqzzXr0RsLBt8zUO8TaouCZA",
@@ -12,7 +13,7 @@ const firebaseConfig = {
   appId: "1:292218690982:web:c70b0f7fd760d11ed98367"
 };
 
-await (window.__aureaReady || 0);   /* la app local termina de cargar (y deja sus enganches) antes de abrir la sesión */
+await ready;   /* la app local termina de cargar (y deja sus enganches) antes de abrir la sesión */
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
 getRedirectResult(auth).catch(() => {});   /* completa un inicio de sesión por redirección, si lo hubo */
@@ -26,7 +27,7 @@ const readPurged = () => { try { const a = JSON.parse(localStorage.getItem(PKEY)
 const writePurged = a => { try { localStorage.setItem(PKEY, JSON.stringify(a)); } catch (_) {} };
 const stampOf = n => Math.max(+n?.updated || 0, +n?.deleted || 0);
 
-const cloud = window.__aureaCloud = {
+const cloud = {
   user: null,
   status: 'Sin conectar',
   ready: false,            /* true cuando ya llegó el primer estado del servidor */
@@ -119,7 +120,8 @@ const cloud = window.__aureaCloud = {
     this.onAuthUi?.();
   }
 };
-Object.assign(cloud, window.__aureaHooks || {});   /* el script de la app ya corrió antes que este módulo */
+Object.assign(cloud, { onSync: hooks.onSync, onAuthUi: hooks.onAuthUi });
+setCloud(cloud);
 
 onAuthStateChanged(auth, (user) => {
   if (cloud._unsub) { cloud._unsub(); cloud._unsub = null; }
@@ -153,7 +155,7 @@ onAuthStateChanged(auth, (user) => {
       cloud.ready = true;
       cloud.status = 'Sincronizado con Google';
       cloud.onAuthUi?.();
-      cloud.flush(window.__aureaGetNotes ? window.__aureaGetNotes() : []);
+      cloud.flush(hooks.getNotes());
     }
   }, (err) => {
     cloud.status = 'Error de sincronización (' + (err?.code || 'desconocido') + ')';
