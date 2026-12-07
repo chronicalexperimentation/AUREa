@@ -1,32 +1,30 @@
-/* AUREa sin conexión */
-const CACHE='aurea-v26-fix';
-const SHELL=['./','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable.png'];
-const FONTS='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,300..700;1,7..72,300..700&family=EB+Garamond:ital,wght@0,400..700;1,400..700&display=swap';
-self.addEventListener('install',e=>e.waitUntil((async()=>{
-  const c=await caches.open(CACHE);
-  await c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})));
-  try{ /* las fuentes son opcionales: si fallan, la app se instala igual */
-    const r=await fetch(FONTS); if(r.ok){
-      const css=await r.clone().text(); await c.put(FONTS,r);
-      await Promise.allSettled((css.match(/https:\/\/fonts\.gstatic\.com[^)]+/g)||[]).map(u=>c.add(u)));
-    }
-  }catch(_){}
-  await self.skipWaiting();
-})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{
-  for(const k of await caches.keys()) if(k.startsWith('aurea-')&&k!==CACHE) await caches.delete(k);
-  await self.clients.claim();
-})()));
-self.addEventListener('fetch',e=>{
-  const req=e.request, url=new URL(req.url);
-  const font=/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
-  if(req.method!=='GET' || (url.origin!==location.origin && !font)) return;
-  e.respondWith((async()=>{
-    const c=await caches.open(CACHE);
-    const hit=await c.match(req.mode==='navigate'?'./':req,{ignoreVary:true});
-    if(hit) return hit;
-    const res=await fetch(req);
-    if(res.ok||res.type==='opaque') c.put(req,res.clone());
-    return res;
-  })());
+/* AUREa — service worker (provisional, recreado desde index.html).
+   Cachea la cáscara (index.html, manifest, iconos) para abrir sin conexión.
+   Las peticiones a otros orígenes (Firebase, fuentes, diccionarios) NO se tocan:
+   Firestore gestiona su propia caché y los terceros se vendorizarán en la Fase 0/1. */
+const VERSION = 'aurea-shell-v1';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+/* Red primero para la navegación (así las actualizaciones llegan); caché si no hay conexión. */
+self.addEventListener('fetch', e => {
+  const r = e.request;
+  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  e.respondWith(
+    fetch(r).then(res => {
+      if (res.ok) { const copia = res.clone(); caches.open(VERSION).then(c => c.put(r, copia)); }
+      return res;
+    }).catch(() => caches.match(r).then(h => h || (r.mode === 'navigate' ? caches.match('index.html') : Response.error())))
+  );
 });
