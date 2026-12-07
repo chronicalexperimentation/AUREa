@@ -1,0 +1,16 @@
+{
+  "name": "aurea",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "lint": "eslint .",
+    "test": "node tests/smoke.cjs .",
+    "undef": "node tests/undef.cjs"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "playwright": "^1.40.0"
+  }
+}
