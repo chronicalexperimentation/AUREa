@@ -136,7 +136,7 @@
 <script>
 /* Si falta algún archivo del sitio, dice cuál (en vez de quedarse en blanco). */
 window.__aureaFalla=async()=>{
-  const need=['apps/stylus/main.js','apps/stylus/speller.js','core/sanitize.js','core/merge.js','core/state.js','core/storage.js','core/sync.js','core/versions.js','ui/toast.js','ui/haptics.js','ui/theme.js','ui/estilos.css','sw.js','manifest.webmanifest'], miss=[];
+  const need=['apps/stylus/main.js','apps/stylus/speller.js','apps/stylus/backup.js','apps/stylus/due.js','apps/stylus/panel.js','apps/stylus/text.js','apps/stylus/icons.js','core/sanitize.js','core/merge.js','core/state.js','core/storage.js','core/sync.js','core/versions.js','ui/toast.js','ui/haptics.js','ui/theme.js','ui/estilos.css','sw.js','manifest.webmanifest'], miss=[];
   for(const f of need){ try{ const r=await fetch(f,{cache:'no-store'}); if(!r.ok) miss.push(f); }catch(e){ miss.push(f); } }
   const d=document.createElement('div');
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#fbf7ef;color:#2b241a;padding:24px;font:16px/1.5 system-ui,sans-serif;overflow:auto';
