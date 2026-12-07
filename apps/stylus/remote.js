@@ -2,7 +2,7 @@
    Las notas se sustituyen por sello; los tableros se fusionan tarjeta a tarjeta (core/merge.js).
    Lo que depende del resto de la app se recibe en `d`. */
 import { S } from '../../core/state.js';
-import { clean, cleanCards, cleanGone } from '../../core/sanitize.js';
+import { clean, cleanCards, cleanGone, extras } from '../../core/sanitize.js';
 import { mergeBoardCards, goneEq } from '../../core/merge.js';
 
 export function createRemote(d){
@@ -23,7 +23,7 @@ function applyRemoteNotes(remote){
     if(typeof x.html!=='string') continue;
     const mine=S.data.notes.find(n=>n.id===id);
     if(!mine && num(x.deleted) && num(x.deleted)<lim){ markPurged(id); continue; }   /* papelera vencida */
-    const inc={id, title:String(x.title||'Sin título').slice(0,140), html:clean(x.html), created:num(x.created)||Date.now(), updated:num(x.updated)||Date.now(), deleted:num(x.deleted)||null, pinned:!!x.pinned, due:num(x.due)||null, dueT:!!x.dueT, kind:x.kind==='board'?'board':undefined, cards:x.kind==='board'?cleanCards(x.cards):undefined, gone:x.kind==='board'?cleanGone(x.gone):undefined};
+    const inc={...extras(x,'id title html created updated deleted pinned due dueT kind cards gone purged'.split(' ')), id, title:String(x.title||'Sin título').slice(0,140), html:clean(x.html), created:num(x.created)||Date.now(), updated:num(x.updated)||Date.now(), deleted:num(x.deleted)||null, pinned:!!x.pinned, due:num(x.due)||null, dueT:!!x.dueT, kind:x.kind==='board'?'board':undefined, cards:x.kind==='board'?cleanCards(x.cards):undefined, gone:x.kind==='board'?cleanGone(x.gone):undefined};
     if(!mine){ S.data.notes.push(inc); sent.set(id,sigOf(inc)); recSigs(inc); changed=true; }
     else if(mine.kind==='board' && inc.kind==='board' || stamp(inc)>stamp(mine)){
       let m=null, newer=stamp(inc)>stamp(mine);
