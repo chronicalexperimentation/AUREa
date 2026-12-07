@@ -26,8 +26,20 @@ export function clean(html){
   const out=document.createElement('div'); walk(src,out); return out.innerHTML;
 }
 
+/* Conserva los campos simples que esta versión no conoce (ver docs/contrato-datos.md) */
+export function extras(o,known){
+  const out={};
+  for(const [k,v] of Object.entries(o||{}).slice(0,60)){
+    if(known.includes(k) || !/^[a-zA-Z]\w{0,30}$/.test(k) || k==='constructor' || k==='prototype') continue;
+    if(typeof v==='boolean' || Number.isFinite(v) || (typeof v==='string' && v.length<=500)) out[k]=v;
+  }
+  return out;
+}
+const CARD_KEYS='id kind title html updated deleted x y w h c shape fold done due dueT img imgFit imgX imgY iar'.split(' ');
+
 export function cleanCards(a){
   return (Array.isArray(a)?a:[]).slice(0,500).map(c=>({
+    ...extras(c,CARD_KEYS),
     id:String(c?.id||uid()).slice(0,40), kind:'card', title:'', html:clean(String(c?.html||'<p><br></p>')), updated:+c?.updated||Date.now(), deleted:null,
     x:Math.max(0,+c?.x||0), y:Math.max(0,+c?.y||0), w:Math.max(150,+c?.w||260), h:Math.max(90,+c?.h||200),
     c:COLORS.includes(c?.c)?c.c:'papel', shape:c?.shape==='fold'?'task':(SHAPES.includes(c?.shape)?c.shape:'plain'), fold:!!c?.fold, done:!!c?.done, due:+c?.due||null, dueT:!!c?.dueT,
