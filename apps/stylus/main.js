@@ -1,5 +1,6 @@
 import { toast } from '../../ui/toast.js';
 import { buzz } from '../../ui/haptics.js';
+import { IDB, withTimeout, okData, stampData, isQuota } from '../../core/storage.js';
 import { clean, cleanCards, cleanGone, COLORS, SHAPES, uid } from '../../core/sanitize.js';
 import { mergeBoardCards, goneEq } from '../../core/merge.js';
 
@@ -18,24 +19,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const KEY='aurea.v1';
 /* Los datos viven en IndexedDB (sin el tope de ~5 MB de localStorage). localStorage queda como plan B
    si IndexedDB no está disponible, y como copia de seguridad corta al cerrar la pestaña. */
-const IDB=(()=>{
-  let dbp=null;
-  const open=()=>dbp||(dbp=new Promise((ok,no)=>{
-    if(!('indexedDB' in window)) return no(new Error('sin IndexedDB'));
-    let r; try{ r=indexedDB.open('aurea',1); }catch(e){ return no(e); }
-    r.onupgradeneeded=()=>r.result.createObjectStore('kv');
-    r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); r.onblocked=()=>no(new Error('bloqueada'));
-  }));
-  const tx=(mode,f)=>open().then(db=>new Promise((ok,no)=>{
-    let out; const t=db.transaction('kv',mode), rq=f(t.objectStore('kv'));
-    if(rq) rq.onsuccess=()=>{ out=rq.result; };
-    t.oncomplete=()=>ok(out); t.onerror=()=>no(t.error); t.onabort=()=>no(t.error||new Error('abortada'));
-  }));
-  return { get:k=>tx('readonly',s=>s.get(k)), set:(k,v)=>tx('readwrite',s=>s.put(v,k)) };
-})();
-const withTimeout=(p,ms=3000)=>Promise.race([p,wait(ms).then(()=>{ throw new Error('tiempo agotado'); })]);
-const okData=d=>d && Array.isArray(d.notes);
-const stampData=d=>d.notes.reduce((m,n)=>Math.max(m,+n?.updated||0,+n?.deleted||0),0);
 let data={notes:[],last:null}, canStore=true, useIDB=false, migrate=false;
 {
   let ls=null, lsErr=false, ix=null;
@@ -47,7 +30,6 @@ let data={notes:[],last:null}, canStore=true, useIDB=false, migrate=false;
   if(!useIDB && lsErr) canStore=false;
 }
 let saveTimer=0, warned=0, quotaFull=false, lastWrite=Promise.resolve();
-const isQuota=e=>!!(e && (e.name==='QuotaExceededError' || e.name==='NS_ERROR_DOM_QUOTA_REACHED' || e.code===22 || e.code===1014));
 function lsWrite(){ try{ localStorage.setItem(KEY, JSON.stringify(data)); canStore=true; quotaFull=false; return true; }catch(e){ canStore=false; quotaFull=isQuota(e); return false; } }
 function saveLocal(){   /* guarda `data`; devuelve una promesa que se cumple cuando ya quedó (o falló) */
   const done=()=>{ if(canStore){ warned=0; } else if(Date.now()-warned>30000){ warned=Date.now(); warnLater(quotaFull?'Almacenamiento lleno. Exporta una copia o quita imágenes para seguir guardando.':'Este navegador no deja guardar. Las notas se perderán al cerrar.'); } };
