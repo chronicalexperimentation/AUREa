@@ -1,3 +1,4 @@
+import { cloud, hooks, appReady } from '../../core/cloud.js';
 import { createEditor } from './editor.js';
 import { createFormat } from './format.js';
 import { createContext } from './context.js';
@@ -92,7 +93,7 @@ function mirrorShort(){   /* al cerrar, una copia en localStorage si es pequeña
 /* Marca una nota como eliminada para siempre; la nube recibe una «lápida» para que no reaparezca */
 function markPurged(id){
   try{ const p=JSON.parse(localStorage.getItem('aurea.purged.v1'))||[]; if(!p.includes(id)){ p.push(id); localStorage.setItem('aurea.purged.v1',JSON.stringify(p)); } }catch(e){}
-  window.__aureaCloud?._purgeSend?.();
+  cloud?._purgeSend?.();
 }
 /* Firma de cada tarjeta: si cambió desde la última vez (mover, redimensionar, colorear…) se le pone sello nuevo */
 const CARD_KEYS=['html','x','y','w','h','c','shape','fold','done','due','dueT','img','imgFit','imgX','imgY','iar'];
@@ -118,7 +119,7 @@ function persist(changedNote){
     changedNote=b||null;
   }
   saveLocal();
-  const cl=window.__aureaCloud;
+  const cl=cloud;
   if(cl){
     if(changedNote && typeof changedNote.id==='string'){ sent.set(changedNote.id,sigOf(changedNote)); cl.queue(changedNote); }
     /* red de seguridad: cualquier nota cuyo sello cambió desde el último envío */
@@ -127,7 +128,7 @@ function persist(changedNote){
 }
 const saveSoon = n => { clearTimeout(saveTimer); saveTimer=setTimeout(()=>persist(n),700); };
 addEventListener('pagehide', ()=>{ persist(); mirrorShort(); });
-document.addEventListener('visibilitychange', () => { if(document.hidden){ persist(); mirrorShort(); window.__aureaCloud?.flush(); } });
+document.addEventListener('visibilitychange', () => { if(document.hidden){ persist(); mirrorShort(); cloud?.flush(); } });
 
 /* ================= Ajustes ================= */
 /* (los ajustes y el tema viven en ui/theme.js) */
@@ -576,7 +577,7 @@ addEventListener('keydown', e => {
     else if(e.code==='KeyN'){ e.preventDefault(); if(open) pnl.closePanel(false); newDraft(); titleInput.focus(); }
     return;
   }
-  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); persist(S.current||S.board); window.__aureaCloud?.flush(); if(canStore) toast('Ya está guardado.'); return; }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); persist(S.current||S.board); cloud?.flush(); if(canStore) toast('Ya está guardado.'); return; }
   if(S.screen===titleScreen && !open && document.activeElement!==titleInput && e.key.length===1 && !e.ctrlKey && !e.metaKey && e.key!==' ') titleInput.focus();
 });
 
@@ -596,14 +597,13 @@ applySt();
 Promise.race([document.fonts?.ready ?? Promise.resolve(), wait(1200)]).then(intro);
 
 /* ============ 3.3 · Sincronización: recepción desde la nube ============ */
-window.__aureaGetNotes = () => S.data.notes;
+hooks.getNotes = () => S.data.notes;
 const { applyRemoteNotes } = createRemote({ vers, saveVers, sent, markPurged, sigOf, recSigs, editor, editorScreen, boardScreen, openBoard, openNote, alive, pnl, newDraft, refreshBoardCards, saveLocal, app, persist });
 if(migrate) saveLocal();   /* migración única desde localStorage */
 /* Enganche para las pruebas (tests/smoke.py): no se usa en la app */
 window.__aureaTest={ toast, mergeBoardCards, applyRemoteNotes, getData:()=>S.data, whenSaved:()=>lastWrite };
 /* El módulo de Firebase se ejecuta DESPUÉS de este script (los módulos son diferidos):
    dejamos los enganches listos y el módulo los recoge al arrancar. */
-window.__aureaHooks = { onSync: applyRemoteNotes, onAuthUi: () => { if(app.classList.contains('panel-open') && S.inSet) pnl.drawList(); } };
-if(window.__aureaCloud) Object.assign(window.__aureaCloud, window.__aureaHooks);
+Object.assign(hooks, { onSync: applyRemoteNotes, onAuthUi: () => { if(app.classList.contains('panel-open') && S.inSet) pnl.drawList(); } });
 /* ============ Fin 3.3 ============ */
-})().catch(e=>console.error('AUREa:',e)).finally(()=>window.__aureaResolve?.());
+})().catch(e=>console.error('AUREa:',e)).finally(appReady);
