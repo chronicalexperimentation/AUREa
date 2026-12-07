@@ -6,6 +6,7 @@ import { IDB, withTimeout, okData, stampData, isQuota } from '../../core/storage
 import { clean, cleanCards, cleanGone, COLORS, SHAPES, uid } from '../../core/sanitize.js';
 import { mergeBoardCards, goneEq } from '../../core/merge.js';
 import { S } from '../../core/state.js';
+import { createSpeller } from './speller.js';
 
 (async () => {
 'use strict';
@@ -91,7 +92,7 @@ function applySt(){
   const r=document.documentElement;
   applyTheme();
   r.dataset.tw=st.tw?'on':''; r.dataset.wc=st.count?'on':''; updateWc(); syncBoardFocus();
-  updateFocus(); spellSetup();
+  updateFocus(); spell.setup();
   if(S.screen===editorScreen) requestAnimationFrame(()=>{ placeCaret(true); if(st.tw) keepVisible(); });
 }
 
@@ -1350,70 +1351,13 @@ function updateLinks(){
 }
 function updateFocus(){
   if(findOpen && document.activeElement!==findInput) findRun(true);
-  if(!dim) return; clearTimeout(lkT); lkT=setTimeout(()=>{ updateLinks(); spellRun(); },250); dim.clear();
+  if(!dim) return; clearTimeout(lkT); lkT=setTimeout(()=>{ updateLinks(); spell.run(); },250); dim.clear();
   if(!st.focus || reading || !inEditor()) return;
   const s=getSelection(), cur=pos(s.focusNode,s.focusOffset).i;
   lines().forEach((l,i)=>{ if(i!==cur && l.textContent){ const r=document.createRange(); r.selectNodeContents(l); dim.add(r); } });
 }
-/* ---------- Corrector ortográfico: Hunspell es-CO + es-MX con nspell; se carga aparte y, si falla, queda el del navegador ---------- */
-const DKEY='aurea.dict.v1', DURL='https://cdn.jsdelivr.net/npm/dictionary-', WORD=/[\p{L}\p{M}]+/gu;
-const spl={eng:null,loading:false,ok:new Map(),ign:new Set(),miss:[]}; let mine=new Set(), cmWord=null, lastIn=0, spT=0;
-try{ mine=new Set(JSON.parse(localStorage.getItem(DKEY))||[]); }catch(e){}
-const spellHl = hasInk ? new Highlight() : null; if(spellHl) CSS.highlights.set('spell',spellHl);
-editor.addEventListener('input',()=>{ lastIn=performance.now(); });
-async function dictTxt(u){   /* con caché propia para que funcione sin conexión tras la primera carga */
-  try{ const c=await caches.open('dict-aurea'); let r=await c.match(u); if(!r){ r=await fetch(u); if(!r.ok) throw 0; await c.put(u,r.clone()); } return await r.text(); }
-  catch(e){ const r=await fetch(u); if(!r.ok) throw 0; return r.text(); }
-}
-async function spellLoad(){
-  if(spl.eng||spl.loading||!spellHl) return; spl.loading=true;
-  try{
-    const {default:nspell}=await import('https://esm.sh/nspell@2.1.5'), eng=[];
-    for(const c of ['es-co','es-mx']){ const [a,d]=await Promise.all([dictTxt(DURL+c+'@2/index.aff'),dictTxt(DURL+c+'@2/index.dic')]); eng.push(nspell(a,d)); await wait(50); }
-    mine.forEach(w=>eng.forEach(x=>x.add(w)));
-    spl.eng=eng; spellSetup();
-  }catch(e){ spl.loading=false; }
-}
-function spellSetup(){
-  if(st.spell && !spl.eng) setTimeout(spellLoad,3500);          /* tras la animación de arranque */
-  if(spl.eng){ editor.spellcheck=!st.spell; spellRun(); }       /* con el nuestro activo, se apaga el del navegador */
-  else if(!st.spell){ spellHl?.clear(); spl.miss=[]; }
-}
-function spellOk(w){
-  let r=spl.ok.get(w); if(r!==undefined) return r;
-  r=mine.has(w)||spl.ign.has(w)||(w===w.toUpperCase()&&w.length<=5)||spl.eng.some(e=>e.correct(w)); spl.ok.set(w,r); return r;
-}
-function spellRun(){
-  if(!spellHl) return; spellHl.clear(); spl.miss=[];
-  if(!spl.eng||!st.spell||reading||S.screen!==editorScreen) return;
-  const cs=capture(), cw=cs&&cs.a.i===cs.b.i?cs.a:null, typing=performance.now()-lastIn<3000; let held=false;
-  lines().forEach((l,i)=>{
-    const t=l.textContent; if(t.length<2) return;
-    const urls=[...t.matchAll(URL_RE)].map(m=>[m.index,m.index+m[0].length]);
-    for(const m of t.matchAll(WORD)){
-      const s=m.index, e=s+m[0].length;
-      if(m[0].length<2||/\d/.test(t[s-1]||'')||/\d/.test(t[e]||'')||urls.some(u=>s>=u[0]&&s<u[1])||spellOk(m[0])) continue;
-      if(typing&&cw&&cw.i===i&&cw.o>=s&&cw.o<=e){ held=true; continue; }   /* no marcar la palabra que aún escribes */
-      const r=document.createRange(); r.setStart(...point(l,s)); r.setEnd(...point(l,e)); spellHl.add(r); spl.miss.push({i,s,e,w:m[0]});
-    }
-  });
-  clearTimeout(spT); if(held) spT=setTimeout(spellRun,3100);
-}
-function spellHit(){
-  const s=capture(); if(!s||s.a.i!==s.b.i||s.a.o!==s.b.o) return null;
-  return spl.miss.find(m=>m.i===s.a.i&&s.a.o>=m.s&&s.a.o<=m.e)||null;
-}
-function spellSug(w){ const out=[]; for(const e of spl.eng) for(const s of e.suggest(w)) if(!out.includes(s)) out.push(s); return out.slice(0,4); }
-function spellAct(c){
-  const hit=cmWord; cmWord=null; if(!hit) return;
-  if(c==='spAdd'){ mine.add(hit.w); spl.eng.forEach(e=>e.add(hit.w)); try{ localStorage.setItem(DKEY,JSON.stringify([...mine])); }catch(e){} spl.ok.delete(hit.w); toast('«'+hit.w+'» añadida al diccionario.'); }
-  else if(c==='spIgn'){ spl.ign.add(hit.w); spl.ok.delete(hit.w); }
-  else{
-    const w=hit.sg[+c.slice(2)]; if(!w) return;
-    restore({a:{i:hit.i,o:hit.s},b:{i:hit.i,o:hit.e}}); remember('block'); insertPlain(w); touch(); return afterEdit();
-  }
-  spellRun();
-}
+const spell = createSpeller({ editor, st, hasInk, wait, toast, lines, point, capture, restore, remember, insertPlain, touch, afterEdit, URL_RE,
+  canCheck:()=>!reading && S.screen===editorScreen });
 let fresh=[], inking=false;
 function inkIn(count){
   if(!hasInk||calm.matches||!st.ink) return;
@@ -1568,7 +1512,7 @@ function toolClick(e){
   const b=e.target.closest('button'); if(!b||b.disabled) return;
   const cmd=b.dataset.cmd;
   if(document.activeElement!==editor) editor.focus({preventScroll:true});
-  if(/^sp(\d|Add|Ign)$/.test(cmd)) return spellAct(cmd);
+  if(/^sp(\d|Add|Ign)$/.test(cmd)) return spell.act(cmd);
   if(cmd==='open') return showTool('menu');
   if(cmd==='more') return showTool('more');
   if(cmd==='less') return showTool();
@@ -1614,7 +1558,7 @@ function openNote(n){
   noteTitle.value=n.title;
   editor.innerHTML=clean(n.html); render(model());
   undoStack=[]; redoStack=[]; lastKind=''; fresh=[]; inks.forEach(h=>h.clear());
-  hideCaret(); hideTool(); goal=null; scroller.scrollTop=0; saveSoon(); updateWc(); setTimeout(spellRun,80);
+  hideCaret(); hideTool(); goal=null; scroller.scrollTop=0; saveSoon(); updateWc(); setTimeout(spell.run,80);
 }
 noteTitle.addEventListener('input', () => { if(S.current){ S.current.title=noteTitle.value; S.current.updated=Date.now(); saveSoon(); } });
 noteTitle.addEventListener('blur', () => { if(S.current && !noteTitle.value.trim()){ S.current.title=noteTitle.value='Sin título'; saveSoon(); } });
@@ -2111,9 +2055,9 @@ function openCm(x,y,tgt){
     if(matchMedia('(hover:hover)').matches){ let ht=0;   /* ratón: se abre al pasar y se cierra con un pequeño margen, para poder cruzar en diagonal */
       h.addEventListener('mouseenter',()=>{ clearTimeout(ht); h.classList.add('open'); });
       h.addEventListener('mouseleave',()=>{ clearTimeout(ht); ht=setTimeout(()=>h.classList.remove('open'),320); }); } }
-  cmWord=!ln&&spellHit();   /* palabra mal escrita bajo el cursor: sugerencias arriba */
-  if(cmWord){ const d=el('div','cmr v'); cmWord.sg=spellSug(cmWord.w);
-    [...cmWord.sg.map((w,k)=>['sp'+k,w]),['spAdd','Añadir al diccionario'],['spIgn','Ignorar']].forEach(([c,t])=>{ const b=el('button','',t); b.dataset.cmd=c; if(/^sp\d$/.test(c)) b.style.fontWeight=600; d.append(b); });
+  spell.cmWord=!ln&&spell.hit();   /* palabra mal escrita bajo el cursor: sugerencias arriba */
+  if(spell.cmWord){ const d=el('div','cmr v'); spell.cmWord.sg=spell.sug(spell.cmWord.w);
+    [...spell.cmWord.sg.map((w,k)=>['sp'+k,w]),['spAdd','Añadir al diccionario'],['spIgn','Ignorar']].forEach(([c,t])=>{ const b=el('button','',t); b.dataset.cmd=c; if(/^sp\d$/.test(c)) b.style.fontWeight=600; d.append(b); });
     cm.prepend(d); }
   const pr=(c,on)=>cm.querySelector(`[data-cmd="${c}"]`)?.setAttribute('aria-pressed',on);
   if(ln){ const a=ln.dataset.align||'', w=ln.dataset.w||''; pr('imgL',!a); pr('imgC',a==='center'); pr('imgR',a==='right'); pr('imgS',w==='s'); pr('imgM',w==='m'); pr('imgF',!w); }
@@ -2158,7 +2102,7 @@ function caretAt(x,y){
 editor.addEventListener('contextmenu',e=>{
   if(e.shiftKey || reading) return;   /* Mayús + clic derecho: menú del navegador (ortografía) */
   e.preventDefault(); if(document.activeElement!==editor) editor.focus({preventScroll:true});
-  if((lastPointer==='touch'||spl.miss.length) && getSelection().isCollapsed && !e.target.closest?.('img')) caretAt(e.clientX,e.clientY);
+  if((lastPointer==='touch'||spell.count()) && getSelection().isCollapsed && !e.target.closest?.('img')) caretAt(e.clientX,e.clientY);
   openCm(e.clientX,e.clientY,e.target);
 });
 editor.addEventListener('pointerdown',e=>{   /* pulsación larga en pantallas táctiles */
