@@ -3,7 +3,7 @@
    Las peticiones a otros orígenes (Firebase, fuentes, diccionarios) NO se tocan:
    Firestore gestiona su propia caché y los terceros se vendorizarán en la Fase 0/1. */
 const VERSION = 'aurea-shell-v2';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'ui/estilos.css', 'ui/toast.js', 'ui/haptics.js', 'apps/stylus/main.js', 'core/sanitize.js', 'core/merge.js'];
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'ui/estilos.css', 'ui/toast.js', 'ui/haptics.js', 'apps/stylus/main.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
