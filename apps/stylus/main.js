@@ -1,5 +1,6 @@
 import { toast } from '../../ui/toast.js';
 import { buzz } from '../../ui/haptics.js';
+import { st, saveSt, applyTheme } from '../../ui/theme.js';
 import { IDB, withTimeout, okData, stampData, isQuota } from '../../core/storage.js';
 import { clean, cleanCards, cleanGone, COLORS, SHAPES, uid } from '../../core/sanitize.js';
 import { mergeBoardCards, goneEq } from '../../core/merge.js';
@@ -83,18 +84,11 @@ addEventListener('pagehide', ()=>{ persist(); mirrorShort(); });
 document.addEventListener('visibilitychange', () => { if(document.hidden){ persist(); mirrorShort(); window.__aureaCloud?.flush(); } });
 
 /* ================= Ajustes ================= */
-const SKEY='aurea.settings.v1', SIZES=[16,18,20,23];
-const st={theme:'auto',font:'aurea',size:1,focus:false,tw:false,ink:true,start:'last',lastBackup:0,count:false,spell:true};
-try{ Object.assign(st,JSON.parse(localStorage.getItem(SKEY))||{}); }catch(e){}
-const saveSt=()=>{ try{ localStorage.setItem(SKEY,JSON.stringify(st)); }catch(e){} };
-const metas=[...document.querySelectorAll('meta[name="theme-color"]')], metaMedia=metas.map(m=>m.media);
+/* (los ajustes y el tema viven en ui/theme.js) */
 function applySt(){
   const r=document.documentElement;
-  if(st.theme==='auto') delete r.dataset.theme; else r.dataset.theme=st.theme;
-  r.dataset.font=st.font; r.dataset.tw=st.tw?'on':''; r.dataset.wc=st.count?'on':''; updateWc(); syncBoardFocus();
-  r.style.setProperty('--fs',(SIZES[st.size]||18)+'px');
-  const TC={light:'#fbf7ef',dark:'#130f0a',vela:'#0d0803'};
-  metas.forEach((m,i)=>{ if(st.theme==='auto'){ m.media=metaMedia[i]; m.content=i?'#130f0a':'#fbf7ef'; } else { m.media='all'; m.content=TC[st.theme]; } });
+  applyTheme();
+  r.dataset.tw=st.tw?'on':''; r.dataset.wc=st.count?'on':''; updateWc(); syncBoardFocus();
   updateFocus(); spellSetup();
   if(screen===editorScreen) requestAnimationFrame(()=>{ placeCaret(true); if(st.tw) keepVisible(); });
 }
