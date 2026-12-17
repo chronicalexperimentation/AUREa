@@ -23,8 +23,8 @@ const fakeAt=(x,y)=>({getBoundingClientRect:()=>({left:x,right:x,top:y,bottom:y}
 const cm=el('div'); cm.id='cm'; cm.setAttribute('role','toolbar'); cm.setAttribute('aria-label','Menú'); hub.app.append(cm);
 const BS=[['','Círculo','●'],['square','Cuadrado','■'],['diamond','Diamante','◆'],['triangle','Triángulo','▸'],['star','Estrella','✦']];
 let cmImg=-1, cmSel=null, pressT=0, press=null, nCb=null; S.cmOpen=false;
-const CMI={imgS:'<rect x="7" y="7" width="6" height="6" rx="1.500"/>',imgM:'<rect x="5" y="5" width="10" height="10" rx="2"/>',imgF:'<rect x="3" y="3" width="14" height="14" rx="2.500"/>',imgRep:'<path d="M4 8h10l-2.500-2.500M16 12H6l2.500 2.500"/>'};
-const CML={tableDel:'Eliminar tabla',imgL:'Izquierda',imgC:'Centro',imgR:'Derecha',imgS:'Pequeña',imgM:'Mediana',imgF:'Ancho completo',imgRep:'Reemplazar imagen',imgDel:'Quitar imagen'};
+const CMI={imgS:'<rect x="7" y="7" width="6" height="6" rx="1.500"/>',imgM:'<rect x="5" y="5" width="10" height="10" rx="2"/>',imgF:'<rect x="3" y="3" width="14" height="14" rx="2.500"/>',imgRep:'<path d="M4 8h10l-2.500-2.500M16 12H6l2.500 2.500"/>',copy:'<rect x="7" y="7" width="9.500" height="9.500" rx="2"/><path d="M13 7V5.500A1.500 1.500 0 0011.500 4h-6A1.500 1.500 0 004 5.500v6A1.500 1.500 0 005.500 13H7"/>',cut:'<circle cx="6" cy="14.500" r="2"/><circle cx="14" cy="14.500" r="2"/><path d="M7.200 12.800L14 4M12.800 12.800L6 4"/>',paste:'<rect x="4" y="5" width="12" height="12" rx="2"/><path d="M8 5V4a2 2 0 014 0v1M7.500 10h5M7.500 13h3"/>',expand:'<path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/>',selWord:'<path d="M3 10h14M6 7v6M14 7v6"/>',selAll:'<rect x="3.500" y="3.500" width="13" height="13" rx="2" stroke-dasharray="2.500 2"/>'};
+const CML={tableDel:'Eliminar tabla',imgL:'Izquierda',imgC:'Centro',imgR:'Derecha',imgS:'Pequeña',imgM:'Mediana',imgF:'Ancho completo',imgRep:'Reemplazar imagen',imgDel:'Quitar imagen',selWord:'Seleccionar',selAll:'Seleccionar todo',copy:'Copiar',cut:'Cortar',paste:'Pegar',expand:'Ampliar selección'};
 const IA={imgL:'',imgC:'center',imgR:'right'}, IW={imgS:'s',imgM:'m',imgF:''};
 function cmBtn(c){
   const src=hub.tool.querySelector(`[data-cmd="${c}"]`);
@@ -33,11 +33,60 @@ function cmBtn(c){
   b.innerHTML=/Del$/.test(c)?ICON_TRASH:c in IA?`<svg viewBox="0 0 20 20"><path d="${hub.AL_PATH[IA[c]]}"/></svg>`:`<svg viewBox="0 0 20 20">${CMI[c]}</svg>`;
   return b;
 }
+Object.assign(hub.SC,{selAll:'Ctrl+A'});
+const SEL=()=>getSelection().isCollapsed?['paste','selWord','selAll']:['copy','cut','expand','selAll'];
+/* Selecciona la palabra donde está el cursor (letras, números y apóstrofos) */
+function selectWord(){
+  const g=getSelection(), n=g.anchorNode; if(!n||n.nodeType!==3||!hub.editor.contains(n)) return;
+  const t=n.data, W=/[\p{L}\p{N}_'’]/u; let a=g.anchorOffset, b=a;
+  while(a>0&&W.test(t[a-1])) a--; while(b<t.length&&W.test(t[b])) b++;
+  if(a===b) return; const r=document.createRange(); r.setStart(n,a); r.setEnd(n,b); g.removeAllRanges(); g.addRange(r);
+}
+const WORD=/[\p{L}\p{N}_'’]/u;
+function wordAt(x,y){   /* ¿hay una palabra bajo el dedo? (solo lee, no mueve el cursor) */
+  let n,o; if(document.caretPositionFromPoint){ const p=document.caretPositionFromPoint(x,y); n=p?.offsetNode; o=p?.offset; }
+  else { const r=document.caretRangeFromPoint?.(x,y); n=r?.startContainer; o=r?.startOffset; }
+  return !!n && n.nodeType===3 && hub.editor.contains(n) && (WORD.test(n.data[o]||'')||WORD.test(n.data[o-1]||''));
+}
+/* Ampliar: palabra → frase → párrafo → toda la nota */
+function expand(){
+  const g=getSelection(); if(!g.rangeCount) return; const r=g.getRangeAt(0);
+  const blk=[...hub.editor.children].find(c=>c.contains(r.startContainer)); if(!blk) return selectAll();
+  const tw=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT), nodes=[]; let txt='';
+  for(let n;(n=tw.nextNode());){ nodes.push([n,txt.length]); txt+=n.data; }
+  const off=(n,o)=>{ const e=nodes.find(x=>x[0]===n); return e?e[1]+o:-1; };
+  const a=off(r.startContainer,r.startOffset), b=off(r.endContainer,r.endOffset); if(a<0||b<0) return selectAll();
+  const L=txt.length; let wa=a, wb=b; while(wa>0&&WORD.test(txt[wa-1])) wa--; while(wb<L&&WORD.test(txt[wb])) wb++;
+  let sa=a; while(sa>0&&!/[.!?…]/.test(txt[sa-1])) sa--; while(sa<a&&/\s/.test(txt[sa])) sa++;
+  let sb=b; while(sb<L){ const c=txt[sb++]; if(/[.!?…]/.test(c)) break; }
+  const grows=([s,e])=>s<=a&&e>=b&&(s<a||e>b);
+  const next=[[wa,wb],[sa,sb],[0,L]].find(grows); if(!next) return selectAll();
+  const pos=i=>{ for(let k=nodes.length-1;k>=0;k--) if(i>=nodes[k][1]||k===0) return [nodes[k][0],Math.min(i-nodes[k][1],nodes[k][0].length)]; };
+  const r2=document.createRange(); r2.setStart(...pos(next[0])); r2.setEnd(...pos(next[1])); g.removeAllRanges(); g.addRange(r2);
+}
+async function paste(){
+  let text=''; try{ text=await navigator.clipboard.readText(); }catch(e){ return toast('No se pudo leer el portapapeles.'); }
+  if(!text) return toast('El portapapeles no tiene texto.');
+  const dt=new DataTransfer(); dt.setData('text/plain',text);
+  hub.editor.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
+}
+/* Todas las acciones de selección, para la barra y para el menú contextual */
+hub.selOp=async cmd=>{
+  if(document.activeElement!==hub.editor) hub.editor.focus({preventScroll:true});
+  if(cmd==='selAll') return selectAll();
+  if(cmd==='selWord') return selectWord();
+  if(cmd==='expand') return expand();
+  if(cmd==='paste') return paste();
+  const txt=getSelection().toString(); if(!txt) return;
+  if(cmd==='copy'){ let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} if(!ok){ try{ await navigator.clipboard.writeText(txt); ok=true; }catch(e){} } buzz(); return toast(ok?'Copiado.':'No se pudo copiar.'); }
+  if(cmd==='cut'){ document.execCommand('cut'); buzz(); }
+};
+function selectAll(){ const r=document.createRange(); r.selectNodeContents(hub.editor); const g=getSelection(); g.removeAllRanges(); g.addRange(r); }
 function openCm(x,y,tgt){
   hub.hideTool(); const img=tgt?.closest?.('img'); let rows, ln=null; cmImg=-1;
   if(img && hub.editor.contains(img)){ ln=img.closest('p,td'); cmImg=hub.lines().indexOf(ln); rows=ln?.tagName==='TD'?[['imgRep','imgDel']]:[['imgL','imgC','imgR'],['imgS','imgM','imgF'],['imgRep','imgDel']]; }
   else{ const s=hub.capture(), l=s&&hub.lines()[s.a.i];
-    rows=[['bold','italic','underline','align'],l?.tagName==='TD'?['rowAdd','rowDel','colAdd','colDel','tableDel','undo','redo']:['bullet','number','check','h','quote','table','image','undo','redo','find']]; }
+    rows=[['bold','italic','underline','align'],l?.tagName==='TD'?[...SEL(),'rowAdd','rowDel','colAdd','colDel','tableDel','undo','redo']:[...SEL(),'bullet','number','check','h','quote','table','image','undo','redo','find']]; }
   cm.replaceChildren(...rows.map((r,i)=>{ const v=!ln&&i>0, d=el('div','cmr'+(v?' v':'')); d.append(...r.map(cmBtn)); if(v) d.querySelectorAll('button').forEach(b=>{ b.append(el('span','',b.getAttribute('aria-label'))); const k=(hub.SC[b.dataset.cmd]||'').split(' · ')[0]; if(k) b.append(el('span','sc',k)); }); return d; }));   /* fila 1: solo iconos; resto: icono + título */
   const bb=cm.querySelector('[data-cmd="bullet"]');   /* «Viñetas» abre su propio submenú; «Estilo de viñeta» es solo su encabezado */
   if(bb){ const s=hub.capture(), l=s&&hub.lines()[s.a.i], cur=l&&hub.typeOf(l)==='bullet'?(l.dataset.bs||''):null, h=el('div','cmh'), d=el('div','cmsub');
@@ -75,7 +124,8 @@ function closeCm(){ if(!S.cmOpen) return; S.cmOpen=false; cm.classList.remove('s
 cm.addEventListener('pointerdown',e=>e.preventDefault());
 cm.addEventListener('click',e=>{ const b=e.target.closest('button:not(:disabled)'); if(!b) return;
   if(e.target.closest('.chv')){ b.closest('.cmh').classList.toggle('open'); return; }   /* en táctil: la flechita abre el submenú */
-  closeCm(); if(b.dataset.bs!==undefined) setBulletStyle(b.dataset.bs); else hub.toolClick(e); });
+  closeCm(); const k=b.dataset.cmd; if(['selWord','selAll','copy','cut','paste','expand'].includes(k)) return hub.selOp(k);
+  if(b.dataset.bs!==undefined) setBulletStyle(b.dataset.bs); else hub.toolClick(e); });
 function setBulletStyle(st){
   const sel=hub.capture(); if(!sel) return; const m=hub.model(); let a=sel.a.i, z=sel.b.i;
   if(m.slice(a,z+1).some(b=>b.type==='cell')) return;
@@ -93,7 +143,8 @@ function caretAt(x,y){
 }
 hub.editor.addEventListener('contextmenu',e=>{
   if(e.shiftKey || hub.reading) return;   /* Mayús + clic derecho: menú del navegador (ortografía) */
-  e.preventDefault(); if(document.activeElement!==hub.editor) hub.editor.focus({preventScroll:true});
+  e.preventDefault(); if(S.lastPointer!=='mouse') return;   /* en táctil la pulsación larga la decide el temporizador de abajo */
+  if(document.activeElement!==hub.editor) hub.editor.focus({preventScroll:true});
   if((S.lastPointer==='touch'||hub.spell.count()) && getSelection().isCollapsed && !e.target.closest?.('img')) caretAt(e.clientX,e.clientY);
   openCm(e.clientX,e.clientY,e.target);
 });
@@ -102,6 +153,7 @@ hub.editor.addEventListener('pointerdown',e=>{   /* pulsación larga en pantalla
   clearTimeout(pressT); const x=e.clientX, y=e.clientY, t=e.target; press={x,y};
   pressT=setTimeout(()=>{ if(!press) return; press=null;
     const im=t.closest?.('img'); if(!im && !getSelection().isCollapsed) return;
+    if(!im && wordAt(x,y)) return;   /* sobre una palabra, el sistema la selecciona y sale la barra: aquí no se abre menú */
     if(document.activeElement!==hub.editor) hub.editor.focus({preventScroll:true});
     if(!im) caretAt(x,y); openCm(x,y,t); },520);
 });

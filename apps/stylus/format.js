@@ -228,14 +228,14 @@ function showTool(mode){
   const s=getSelection();
   if(S.screen!==hub.editorScreen || document.activeElement!==hub.editor || !hub.inEditor() || hub.composing && !s.isCollapsed || pointerHeld || hub.editorScreen.classList.contains('flying') || hub.app.classList.contains('panel-open') || S.cmOpen) return hideTool();
   const cs=hub.capture(), inCell=!!cs && hub.lines()[cs.a.i]?.tagName==='TD';
-  toolMode = !s.isCollapsed ? 'format' : (inCell ? 'tbl' : mode==='more' ? 'more' : 'menu');
+  toolMode = !s.isCollapsed ? (mode==='fmore'?'fmore':'format') : (inCell ? 'tbl' : mode==='more' ? 'more' : 'menu');
   const base=hub.page.getBoundingClientRect(), sr=hub.scroller.getBoundingClientRect();
   const pw=hub.page.clientWidth, visBottom=sr.bottom-base.top, visTop=sr.top-base.top;
   const group=hub.tool.querySelector(`[data-g="${toolMode}"]`);
   const w=toolMode==='dot'?40:group.offsetWidth+2, h=toolMode==='dot'?40:50;
   const clampX=x=>Math.max(12,Math.min(x,pw-w-12));
   let x,y;
-  if(toolMode==='format'){
+  if(toolMode==='format'||toolMode==='fmore'){
     const r=s.getRangeAt(0).getBoundingClientRect(); if(!r.width&&!r.height) return hideTool();
     x=clampX(r.left-base.left+r.width/2-w/2);
     const above=r.top-base.top-h-10, below=r.bottom-base.top+(S.lastPointer==='touch'?34:10);
@@ -278,7 +278,9 @@ function toolClick(e){
   if(/^sp(\d|Add|Ign)$/.test(cmd)) return spell.act(cmd);
   if(cmd==='open') return showTool('menu');
   if(cmd==='more') return showTool('more');
-  if(cmd==='less') return showTool();
+  if(cmd==='less'||cmd==='selless') return showTool();
+  if(cmd==='selmore') return showTool('fmore');
+  if(['copy','cut','paste','expand','selAll'].includes(cmd)){ hub.selOp(cmd); return setTimeout(()=>showTool(),60); }
   if(cmd==='find') return hub.openFind();
   if(cmd==='image'){ hub.cmSel=hub.capture(); return hub.pickImage(hub.insertImg); }
   if(cmd.startsWith('img')) return hub.imgOp(cmd);
@@ -300,7 +302,7 @@ document.addEventListener('selectionchange', () => {
   placeCaret(); rest(); hub.imgHandle();
   if(key===lastSel) return; lastSel=key;
   hideTool();
-  scheduleTool(getSelection().isCollapsed?800:260);
+  scheduleTool(getSelection().isCollapsed?800:(S.lastPointer==='mouse'?260:450));   /* en táctil espera a que se deje de arrastrar */
 });
 hub.scroller.addEventListener('click',e=>{   /* tocar el espacio vacío del cuerpo llama al teclado, con el cursor al final */
   if(hub.reading||S.screen!==hub.editorScreen||document.activeElement===hub.editor||hub.editor.contains(e.target)||e.target.closest('button,input,#tool,#findBar')) return;
