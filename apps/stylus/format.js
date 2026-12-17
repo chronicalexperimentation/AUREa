@@ -144,7 +144,7 @@ let breatheTimer=0, toolTimer=0, toolMode='dot', pointerHeld=false; S.lastPointe
 addEventListener('pointerdown', e => { S.lastPointer=e.pointerType||S.lastPointer; }, true);
 hub.editor.addEventListener('pointerdown', () => pointerHeld=true);
 addEventListener('pointerup', () => { if(pointerHeld){ pointerHeld=false; scheduleTool(260); } });
-addEventListener('pointercancel', () => pointerHeld=false);
+addEventListener('pointercancel', () => { if(pointerHeld){ pointerHeld=false; scheduleTool(S.lastPointer==='mouse'?260:450); } });   /* el móvil cancela el gesto al empezar a seleccionar */
 
 function caretBox(){
   const s=getSelection(); if(!hub.inEditor()) return null;
@@ -226,7 +226,7 @@ function scheduleTool(ms){ clearTimeout(toolTimer); toolTimer=setTimeout(()=>sho
 function showTool(mode){
   if(hub.reading) return hideTool();
   const s=getSelection();
-  if(S.screen!==hub.editorScreen || document.activeElement!==hub.editor || !hub.inEditor() || hub.composing && !s.isCollapsed || pointerHeld || hub.editorScreen.classList.contains('flying') || hub.app.classList.contains('panel-open') || S.cmOpen) return hideTool();
+  if(S.screen!==hub.editorScreen || document.activeElement!==hub.editor || !hub.inEditor() || hub.composing && !s.isCollapsed || (pointerHeld && (s.isCollapsed || S.lastPointer==='mouse')) || hub.editorScreen.classList.contains('flying') || hub.app.classList.contains('panel-open') || S.cmOpen) return hideTool();
   const cs=hub.capture(), inCell=!!cs && hub.lines()[cs.a.i]?.tagName==='TD';
   toolMode = !s.isCollapsed ? (mode==='fmore'?'fmore':'format') : (inCell ? 'tbl' : mode==='more' ? 'more' : 'menu');
   const base=hub.page.getBoundingClientRect(), sr=hub.scroller.getBoundingClientRect();
