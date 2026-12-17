@@ -83,6 +83,16 @@
             <button type="button" data-cmd="underline" aria-label="Subrayado" title="Subrayado (Ctrl+U)"><span class="glyph" style="text-decoration:underline;text-underline-offset:3px;font-weight:500">S</span></button>
             <i class="sep"></i>
             <button type="button" data-cmd="align" aria-label="Alineación: izquierda" title="Alineación: izquierda"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 9h9M3 13h14M3 17h9"/></svg></button>
+            <i class="sep"></i>
+            <button type="button" data-cmd="copy" aria-label="Copiar" title="Copiar (Ctrl+C)"><svg viewBox="0 0 20 20"><rect x="7" y="7" width="9.5" height="9.5" rx="2"/><path d="M13 7V5.5A1.5 1.5 0 0011.5 4h-6A1.5 1.5 0 004 5.5v6A1.5 1.5 0 005.5 13H7"/></svg></button>
+            <button type="button" data-cmd="cut" aria-label="Cortar" title="Cortar (Ctrl+X)"><svg viewBox="0 0 20 20"><circle cx="6" cy="14.5" r="2"/><circle cx="14" cy="14.5" r="2"/><path d="M7.2 12.8L14 4M12.8 12.8L6 4"/></svg></button>
+            <button type="button" data-cmd="selmore" aria-label="Más opciones de selección" title="Más opciones"><svg viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.6"/></svg></button>
+          </div>
+          <div class="group" data-g="fmore">
+            <button type="button" data-cmd="paste" aria-label="Pegar" title="Pegar (Ctrl+V)"><svg viewBox="0 0 20 20"><rect x="4" y="5" width="12" height="12" rx="2"/><path d="M8 5V4a2 2 0 014 0v1M7.5 10h5M7.5 13h3"/></svg></button>
+            <button type="button" data-cmd="expand" aria-label="Ampliar selección" title="Ampliar selección"><svg viewBox="0 0 20 20"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg></button>
+            <button type="button" data-cmd="selAll" aria-label="Seleccionar todo" title="Seleccionar todo (Ctrl+A)"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="2" stroke-dasharray="2.5 2"/></svg></button>
+            <button type="button" data-cmd="selless" aria-label="Menos opciones" title="Menos opciones"><svg viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.6"/></svg></button>
           </div>
           <div class="group" data-g="tbl">
             <button type="button" data-cmd="rowAdd" aria-label="Añadir fila" title="Añadir fila"><svg viewBox="0 0 20 20"><path d="M3 4.500h14M3 9h14M10 12v5M7.500 14.500h5"/></svg></button>
@@ -130,13 +140,12 @@
 </div>
 
 <div id="sheet" aria-hidden="true"></div>
-<script type="module" src="core/sync.js" onerror="__aureaFalla()"></script>
+<script type="module" src="core/sync.js"></script>
 
-<script>window.__aureaReady=new Promise(r=>{window.__aureaResolve=r;});</script>
 <script>
 /* Si falta algún archivo del sitio, dice cuál (en vez de quedarse en blanco). */
 window.__aureaFalla=async()=>{
-  const need=['apps/stylus/main.js','apps/stylus/speller.js','apps/stylus/backup.js','apps/stylus/due.js','apps/stylus/panel.js','apps/stylus/text.js','apps/stylus/icons.js','core/sanitize.js','core/merge.js','core/state.js','core/storage.js','core/sync.js','core/versions.js','ui/toast.js','ui/haptics.js','ui/theme.js','ui/estilos.css','sw.js','manifest.webmanifest'], miss=[];
+  const need=['core/cloud.js','apps/stylus/main.js','apps/stylus/speller.js','apps/stylus/backup.js','apps/stylus/due.js','apps/stylus/panel.js','apps/stylus/text.js','apps/stylus/icons.js','core/sanitize.js','core/merge.js','core/state.js','core/storage.js','core/sync.js','core/versions.js','ui/toast.js','ui/haptics.js','ui/theme.js','ui/estilos.css','sw.js','manifest.webmanifest'], miss=[];
   for(const f of need){ try{ const r=await fetch(f,{cache:'no-store'}); if(!r.ok) miss.push(f); }catch(e){ miss.push(f); } }
   const d=document.createElement('div');
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#fbf7ef;color:#2b241a;padding:24px;font:16px/1.5 system-ui,sans-serif;overflow:auto';
