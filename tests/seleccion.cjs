@@ -52,6 +52,17 @@ ok(await press('#editor p:last-child')===0,'táctil: pulsación larga sobre una 
 await p.keyboard.press('Escape');
 await p.keyboard.press('Enter'); await p.waitForTimeout(300);
 ok(await press('#editor p:last-child')>0,'táctil: pulsación larga en un espacio sin palabra SÍ abre el menú');
+
+// móvil: el navegador cancela el gesto (pointercancel) al empezar una selección por pulsación larga
+await p.evaluate(()=>{ document.querySelector('#editor').innerHTML='<p>Palabra suelta aquí</p>'; });
+await p.click('#editor p',{position:{x:5,y:5}}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+await p.evaluate(()=>{ const t=document.querySelector('#editor p'); t.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch',isPrimary:true,bubbles:true,clientX:20,clientY:20})); });
+await p.waitForTimeout(150);
+await p.evaluate(()=>{ const n=document.querySelector('#editor p').firstChild, r=document.createRange(); r.setStart(n,0); r.setEnd(n,7); const g=getSelection(); g.removeAllRanges(); g.addRange(r); });
+await p.waitForTimeout(700);
+await p.evaluate(()=>dispatchEvent(new PointerEvent('pointercancel',{pointerType:'touch',isPrimary:true,bubbles:true})));
+await p.waitForTimeout(900);
+ok(await p.evaluate(()=>document.querySelector('#tool').classList.contains('show') && document.querySelector('#tool').className.includes('format')),'táctil: la barra sale aunque el navegador cancele el gesto al seleccionar');
 ok(!errs.length,'sin errores de página/consola'+(errs.length?': '+errs.join(' | '):''));
 console.log(fails?`\n${fails} fallo(s)`:'\nTodo en verde'); await b.close(); srv.close(); process.exit(fails?1:0);
 })();
