@@ -33,6 +33,11 @@ link('toolClick', ()=>toolClick, v=>{ toolClick=v; });
 /* ---------- Alineación (por línea; sirve también en celdas) ---------- */
 const ALIGNS=['','center','right','justify'], AL_NAME={'':'izquierda',center:'centro',right:'derecha',justify:'justificado'};
 const AL_PATH={'':'M3 5h14M3 9h9M3 13h14M3 17h9',center:'M3 5h14M6 9h8M3 13h14M6 17h8',right:'M3 5h14M8 9h9M3 13h14M8 17h9',justify:'M3 5h14M3 9h14M3 13h14M3 17h14'};
+let hlLast=1; try{ hlLast=Math.min(8,Math.max(1,+localStorage.getItem('aurea.hl.v1')||1)); }catch(e){}
+function paintHl(){   /* el punto del botón muestra el último color; la paleta marca cuál es */
+  const dot=document.getElementById('hlDot'); if(dot) dot.style.background='var(--h'+hlLast+')';
+  for(let i=1;i<=8;i++) hub.tool.querySelector('[data-cmd="hl'+i+'"]')?.setAttribute('aria-pressed',i===hlLast);
+}
 function alignIcon(v){
   const b=hub.tool.querySelector('[data-cmd="align"]'); b.querySelector('path').setAttribute('d',AL_PATH[v]);
   b.setAttribute('aria-label','Alineación: '+AL_NAME[v]); b.title='Alineación: '+AL_NAME[v];
@@ -224,18 +229,19 @@ function afterEdit(typing){
 function hideTool(){ clearTimeout(toolTimer); hub.tool.classList.remove('show'); }
 function scheduleTool(ms){ clearTimeout(toolTimer); toolTimer=setTimeout(()=>showTool(),ms); }
 function showTool(mode){
+  paintHl();
   if(hub.reading) return hideTool();
   const s=getSelection();
   if(S.screen!==hub.editorScreen || document.activeElement!==hub.editor || !hub.inEditor() || hub.composing && !s.isCollapsed || (pointerHeld && (s.isCollapsed || S.lastPointer==='mouse')) || hub.editorScreen.classList.contains('flying') || hub.app.classList.contains('panel-open') || S.cmOpen) return hideTool();
   const cs=hub.capture(), inCell=!!cs && hub.lines()[cs.a.i]?.tagName==='TD';
-  toolMode = !s.isCollapsed ? (mode==='fmore'?'fmore':'format') : (inCell ? 'tbl' : mode==='more' ? 'more' : 'menu');
+  toolMode = !s.isCollapsed ? (mode==='fmore'||mode==='hl'?mode:'format') : (inCell ? 'tbl' : mode==='more' ? 'more' : 'menu');
   const base=hub.page.getBoundingClientRect(), sr=hub.scroller.getBoundingClientRect();
   const pw=hub.page.clientWidth, visBottom=sr.bottom-base.top, visTop=sr.top-base.top;
   const group=hub.tool.querySelector(`[data-g="${toolMode}"]`);
   const w=toolMode==='dot'?40:group.offsetWidth+2, h=toolMode==='dot'?40:50;
   const clampX=x=>Math.max(12,Math.min(x,pw-w-12));
   let x,y;
-  if(toolMode==='format'||toolMode==='fmore'){
+  if(toolMode==='format'||toolMode==='fmore'||toolMode==='hl'){
     const r=s.getRangeAt(0).getBoundingClientRect(); if(!r.width&&!r.height) return hideTool();
     x=clampX(r.left-base.left+r.width/2-w/2);
     const above=r.top-base.top-h-10, below=r.bottom-base.top+(S.lastPointer==='touch'?34:10);
@@ -278,6 +284,12 @@ function toolClick(e){
   if(/^sp(\d|Add|Ign)$/.test(cmd)) return spell.act(cmd);
   if(cmd==='open') return showTool('menu');
   if(cmd==='more') return showTool('more');
+  if(cmd==='hlpal') return showTool('hl');
+  if(cmd==='hlback') return showTool('fmore');
+  if(cmd==='hl'||/^hl[0-8]$/.test(cmd)){
+    const n=cmd==='hl'?hlLast:+cmd.slice(2); if(n>0){ hlLast=n; try{ localStorage.setItem('aurea.hl.v1',String(n)); }catch(e){} paintHl(); }
+    hub.highlight(n); return setTimeout(()=>showTool(),60);
+  }
   if(cmd==='less'||cmd==='selless') return showTool();
   if(cmd==='selmore') return showTool('fmore');
   if(['copy','cut','paste','expand','selAll'].includes(cmd)){ hub.selOp(cmd); return setTimeout(()=>showTool(),60); }
