@@ -35,7 +35,7 @@ const ALIGNS=['','center','right','justify'], AL_NAME={'':'izquierda',center:'ce
 const AL_PATH={'':'M3 5h14M3 9h9M3 13h14M3 17h9',center:'M3 5h14M6 9h8M3 13h14M6 17h8',right:'M3 5h14M8 9h9M3 13h14M8 17h9',justify:'M3 5h14M3 9h14M3 13h14M3 17h14'};
 let hlLast=1; try{ hlLast=Math.min(8,Math.max(1,+localStorage.getItem('aurea.hl.v1')||1)); }catch(e){}
 function paintHl(){   /* el punto del botón muestra el último color; la paleta marca cuál es */
-  const dot=document.getElementById('hlDot'); if(dot) dot.style.background='var(--h'+hlLast+')';
+  hub.tool.querySelector('[data-cmd="hlpal"]')?.style.setProperty('--hc','var(--h'+hlLast+')');
   for(let i=1;i<=8;i++) hub.tool.querySelector('[data-cmd="hl'+i+'"]')?.setAttribute('aria-pressed',i===hlLast);
 }
 function alignIcon(v){
