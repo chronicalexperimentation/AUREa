@@ -148,15 +148,15 @@ header::after{content:"";position:absolute;left:0;right:0;top:100%;height:24px;b
 #tool{position:absolute;z-index:2;left:0;top:0;width:40px;height:40px;overflow:hidden;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:15px;
   opacity:0;visibility:hidden;scale:.8;
   transition:opacity .25s,scale .45s var(--ease),visibility 0s .25s,width .45s var(--ease),height .45s var(--ease),translate .35s var(--ease),border-radius .45s var(--ease)}
-@supports (corner-shape:squircle){#tool{corner-shape:squircle;border-radius:50%}#tool.menu,#tool.more,#tool.format,#tool.fmore,#tool.tbl{border-radius:24px}}
+@supports (corner-shape:squircle){#tool{corner-shape:squircle;border-radius:50%}#tool.menu,#tool.more,#tool.format,#tool.fmore,#tool.hl,#tool.tbl{border-radius:24px}}
 #tool.show{opacity:1;visibility:visible;scale:1;transition:opacity .4s,scale .45s var(--ease),visibility 0s,width .45s var(--ease),height .45s var(--ease),translate .35s var(--ease),border-radius .45s var(--ease)}
 #tool.dot{color:var(--muted)}
 #tool.dot.show{opacity:.85}
-#tool.menu,#tool.more,#tool.format,#tool.fmore,#tool.tbl{height:50px}
-@supports not (corner-shape:squircle){#tool.menu,#tool.more,#tool.format,#tool.fmore,#tool.tbl{border-radius:18px}}
+#tool.menu,#tool.more,#tool.format,#tool.fmore,#tool.hl,#tool.tbl{height:50px}
+@supports not (corner-shape:squircle){#tool.menu,#tool.more,#tool.format,#tool.fmore,#tool.hl,#tool.tbl{border-radius:18px}}
 .group{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;width:max-content;padding:0 3px;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 .group[data-g="dot"]{padding:0}
-#tool.dot [data-g="dot"],#tool.menu [data-g="menu"],#tool.more [data-g="more"],#tool.format [data-g="format"],#tool.fmore [data-g="fmore"],#tool.tbl [data-g="tbl"]{opacity:1;visibility:visible;transition:opacity .35s .08s,visibility 0s}
+#tool.dot [data-g="dot"],#tool.menu [data-g="menu"],#tool.more [data-g="more"],#tool.format [data-g="format"],#tool.fmore [data-g="fmore"],#tool.hl [data-g="hl"],#tool.tbl [data-g="tbl"]{opacity:1;visibility:visible;transition:opacity .35s .08s,visibility 0s}
 .group button{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;transition:background-color .2s,color .2s}
 .group[data-g="dot"] button{width:38px;height:38px}
 .group button:hover{background:var(--accent-soft)}
@@ -588,3 +588,25 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .cloud-st{display:block;margin:2px 10px 0;font-size:12px;color:var(--muted)}
 .cloud-link{margin:2px 0 0 4px;padding:6px 8px;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .cloud-link:hover{color:var(--ink)}
+
+/* Resaltado: ocho colores, los mismos de las tarjetas, en cada modo (se guarda el número, no el color) */
+:root{--h1:color-mix(in srgb,var(--kl-papel) 85%,transparent);--h2:color-mix(in srgb,var(--kl-arena) 85%,transparent);--h3:color-mix(in srgb,var(--kl-terracota) 85%,transparent);--h4:color-mix(in srgb,var(--kl-rosa) 85%,transparent);--h5:color-mix(in srgb,var(--kl-salvia) 85%,transparent);--h6:color-mix(in srgb,var(--kl-menta) 85%,transparent);--h7:color-mix(in srgb,var(--kl-cielo) 85%,transparent);--h8:color-mix(in srgb,var(--kl-lavanda) 85%,transparent);}
+mark[data-h]{color:inherit;border-radius:.22em;padding:.04em .1em;margin:0 -.1em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+mark[data-h="1"]{background:var(--h1)}
+mark[data-h="2"]{background:var(--h2)}
+mark[data-h="3"]{background:var(--h3)}
+mark[data-h="4"]{background:var(--h4)}
+mark[data-h="5"]{background:var(--h5)}
+mark[data-h="6"]{background:var(--h6)}
+mark[data-h="7"]{background:var(--h7)}
+mark[data-h="8"]{background:var(--h8)}
+#tool .sw{display:block;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--faint);pointer-events:none}
+#tool [data-cmd^="hl"][aria-pressed="true"] .sw{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+#tool [data-cmd="hl1"] .sw{background:var(--h1)}
+#tool [data-cmd="hl2"] .sw{background:var(--h2)}
+#tool [data-cmd="hl3"] .sw{background:var(--h3)}
+#tool [data-cmd="hl4"] .sw{background:var(--h4)}
+#tool [data-cmd="hl5"] .sw{background:var(--h5)}
+#tool [data-cmd="hl6"] .sw{background:var(--h6)}
+#tool [data-cmd="hl7"] .sw{background:var(--h7)}
+#tool [data-cmd="hl8"] .sw{background:var(--h8)}
