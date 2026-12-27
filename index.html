@@ -92,7 +92,21 @@
             <button type="button" data-cmd="paste" aria-label="Pegar" title="Pegar (Ctrl+V)"><svg viewBox="0 0 20 20"><rect x="4" y="5" width="12" height="12" rx="2"/><path d="M8 5V4a2 2 0 014 0v1M7.5 10h5M7.5 13h3"/></svg></button>
             <button type="button" data-cmd="expand" aria-label="Ampliar selección" title="Ampliar selección"><svg viewBox="0 0 20 20"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg></button>
             <button type="button" data-cmd="selAll" aria-label="Seleccionar todo" title="Seleccionar todo (Ctrl+A)"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="2" stroke-dasharray="2.5 2"/></svg></button>
+            <button type="button" data-cmd="hl" aria-label="Resaltar" title="Resaltar con el último color"><svg viewBox="0 0 20 20"><path d="M5 15l1-3 7-7 2 2-7 7z"/><path d="M4 17.500h5"/></svg></button>
+            <button type="button" data-cmd="hlpal" aria-label="Elegir color de resaltado" title="Colores de resaltado"><span class="sw" id="hlDot"></span></button>
             <button type="button" data-cmd="selless" aria-label="Menos opciones" title="Menos opciones"><svg viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.6"/></svg></button>
+          </div>
+          <div class="group" data-g="hl">
+            <button type="button" data-cmd="hl1" aria-label="Resaltar en papel" title="Papel"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl2" aria-label="Resaltar en arena" title="Arena"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl3" aria-label="Resaltar en terracota" title="Terracota"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl4" aria-label="Resaltar en rosa" title="Rosa"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl5" aria-label="Resaltar en salvia" title="Salvia"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl6" aria-label="Resaltar en menta" title="Menta"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl7" aria-label="Resaltar en cielo" title="Cielo"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl8" aria-label="Resaltar en lavanda" title="Lavanda"><span class="sw"></span></button>
+            <button type="button" data-cmd="hl0" aria-label="Quitar resaltado" title="Quitar resaltado"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+            <button type="button" data-cmd="hlback" aria-label="Volver" title="Volver"><svg viewBox="0 0 20 20"><path d="M12 5l-5 5 5 5"/></svg></button>
           </div>
           <div class="group" data-g="tbl">
             <button type="button" data-cmd="rowAdd" aria-label="Añadir fila" title="Añadir fila"><svg viewBox="0 0 20 20"><path d="M3 4.500h14M3 9h14M10 12v5M7.500 14.500h5"/></svg></button>
