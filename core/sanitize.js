@@ -2,7 +2,7 @@
 export const COLORS=['papel','arena','terracota','rosa','salvia','menta','cielo','lavanda'], SHAPES=['plain','task','tab'];
 export const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
-const ALLOWED={BLOCKQUOTE:'blockquote',TABLE:'table',TBODY:'tbody',THEAD:'tbody',TR:'tr',TD:'td',TH:'td',P:'p',H2:'h2',UL:'ul',OL:'ol',LI:'li',B:'b',STRONG:'b',I:'i',EM:'i',U:'u',BR:'br',IMG:'img'};
+const ALLOWED={BLOCKQUOTE:'blockquote',TABLE:'table',TBODY:'tbody',THEAD:'tbody',TR:'tr',TD:'td',TH:'td',P:'p',H2:'h2',UL:'ul',OL:'ol',LI:'li',B:'b',STRONG:'b',I:'i',EM:'i',U:'u',BR:'br',IMG:'img',MARK:'mark'};
 export function clean(html){
   const src=new DOMParser().parseFromString(String(html||''),'text/html').body;
   const walk=(from,to)=>{
@@ -10,7 +10,8 @@ export function clean(html){
       if(n.nodeType===3) to.append(n.data);
       else if(n.nodeType===1){
         const tag=ALLOWED[n.tagName];
-        if(!tag){ walk(n,to); continue; }
+        if(!tag || (tag==='mark' && !/^[1-8]$/.test(n.dataset.h||''))){ walk(n,to); continue; }
+        if(tag==='mark'){ const m=document.createElement('mark'); m.dataset.h=n.dataset.h; walk(n,m); to.append(m); continue; }
         const el=document.createElement(tag);
         if(tag==='ul' && n.dataset.type==='check') el.dataset.type='check';
         if(tag==='li' && n.dataset.done==='true') el.dataset.done='true';
