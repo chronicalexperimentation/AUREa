@@ -33,10 +33,15 @@ ok(/<mark data-h="3">uno<\/mark>/.test(await hx()),'resaltar con el color 3');
 ok((await selTxt()).trim()==='uno','la selección se mantiene tras resaltar');
 await p.waitForTimeout(500); await tool('selmore'); await tool('hlpal'); await tool('hl3'); ok(!/<mark/.test(await hx()),'el mismo color otra vez lo quita');
 await tool('selmore'); await tool('hlpal'); await tool('hl5');
-await p.waitForTimeout(500);
+ok(/<mark data-h="5">uno<\/mark>/.test(await hx()),'resaltar con el color 5');
+await p.waitForTimeout(500); await tool('selmore');
+ok(await p.evaluate(()=>document.querySelector('#tool [data-cmd="hlpal"]').style.getPropertyValue('--hc'))==='var(--h5)','la punta del resaltador muestra el último color');
+await p.evaluate(()=>{ const t=document.querySelector('#editor p'); });
 const pick=(w)=>p.evaluate(w=>{ const tw=document.createTreeWalker(document.querySelector('#editor'),NodeFilter.SHOW_TEXT); for(let t;(t=tw.nextNode());){ const i=t.data.indexOf(w); if(i>=0){ const r=document.createRange(); r.setStart(t,i); r.setEnd(t,i+w.length); getSelection().removeAllRanges(); getSelection().addRange(r); return; } } },w);
-await pick('dos'); await p.waitForTimeout(700); await tool('selmore'); await tool('hl');
-ok(/<mark data-h="5">uno<\/mark> <mark data-h="5">dos<\/mark> tres/.test(await hx()),'el botón Resaltar reutiliza el último color');
+await pick('dos'); await p.waitForTimeout(700); await tool('selmore'); await tool('hlpal');
+ok(await p.evaluate(()=>document.querySelector('#tool [data-cmd="hl5"]').getAttribute('aria-pressed'))==='true','la paleta marca el último color');
+await tool('hl5');
+ok(/<mark data-h="5">uno<\/mark> <mark data-h="5">dos<\/mark> tres/.test(await hx()),'resaltar otra palabra con el mismo color');
 await pick('tres cuatro'); await p.evaluate(()=>{ const e=document.querySelector('#editor p'); const r=getSelection().getRangeAt(0); const b=document.createElement('b'); }); await p.waitForTimeout(600); await tool('selmore'); await tool('hlpal'); await tool('hl1');
 ok(/dos<\/mark> <mark data-h="1">tres cuatro<\/mark>/.test(await hx()),'resaltar varias palabras seguidas');
 // selección parcial dentro de una marca con otro color
