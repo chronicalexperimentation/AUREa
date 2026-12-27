@@ -610,3 +610,5 @@ mark[data-h="8"]{background:var(--h8)}
 #tool [data-cmd="hl6"] .sw{background:var(--h6)}
 #tool [data-cmd="hl7"] .sw{background:var(--h7)}
 #tool [data-cmd="hl8"] .sw{background:var(--h8)}
+#tool [data-cmd="hlpal"] .tip{fill:var(--hc,transparent);stroke:currentColor;stroke-width:1.2}
+#tool [data-cmd="hlpal"] .tip:last-child{fill:none;stroke:var(--hc,currentColor);stroke-width:2.6;stroke-linecap:round}
