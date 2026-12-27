@@ -267,6 +267,13 @@ bCanvas.addEventListener('click',e=>{
   if(e.target.closest('.c-rf')){ setReframe(reframe===c?null:c); return; }
   if(reframe===c&&e.target.closest('.c-img')) return;
   if(e.target.closest('.c-done')){ if(c.shape==='task'){ buzz(8); c.done=!c.done; c.updated=Date.now(); paintCard(c); persist(c); } return; }
+  let li=e.target.closest('.c-body ul[data-type="check"]>li');   /* marcar una casilla sin abrir el editor (también en lectura) */
+  const ul=!li&&e.target.closest('.c-body ul[data-type="check"]');   /* el hueco a la izquierda también vale: el dedo no es preciso */
+  if(ul) li=[...ul.children].find(x=>{ const r=x.getBoundingClientRect(); return e.clientY>=r.top&&e.clientY<=r.bottom; });
+  if(li && !e.target.closest('[contenteditable="true"]') && e.clientX<li.getBoundingClientRect().left && !(bCanvas.dataset.lz&&!downSel)){
+    buzz(8); if(li.dataset.done==='true') delete li.dataset.done; else li.dataset.done='true';
+    c.html=li.closest('.c-body').innerHTML; c.updated=Date.now(); persist(c); return;
+  }
   if(e.target.closest('.c-tab')){ if(c.shape==='tab'){ c.fold=!c.fold; paintCard(c); sizeCanvas(); persist(c); moveMag(); } return; }
   if(e.target.closest('.c-rsz')||lg?.mode==='rsz'){ const n=performance.now(); if(!d.reading()&&rszTap.c===c&&n-rszTap.t<400){ rszTap.c=null; fitCard(c); } else rszTap={c,t:n}; return; }   /* doble toque en la esquina: ajustar al contenido */
   if(lg?.body&&!d.reading()){ editCard(c); return; }   /* zoom bajo: tocar la tarjeta ya seleccionada la abre */
