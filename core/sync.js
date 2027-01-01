@@ -3,6 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import { setCloud, hooks, ready } from './cloud.js';
+import { stampOf, toCloud } from './format.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyDI3BoH-rAVqzzXr0RsLBt8zUO8TaouCZA",
@@ -25,7 +26,6 @@ const PKEY = 'aurea.purged.v1';          /* ids eliminados para siempre, pendien
 const MAX_DOC = 900000;                  /* Firestore limita cada documento a 1 MiB */
 const readPurged = () => { try { const a = JSON.parse(localStorage.getItem(PKEY)); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
 const writePurged = a => { try { localStorage.setItem(PKEY, JSON.stringify(a)); } catch (_) {} };
-const stampOf = n => Math.max(+n?.updated || 0, +n?.deleted || 0);
 
 const cloud = {
   user: null,
@@ -55,8 +55,9 @@ const cloud = {
     await signOut(auth);
   },
   queue(note) {
-    if (!this.user || !this.ready || !note?.id || note.kind === 'card') return;
+    if (!this.user || !note?.id || note.kind === 'card') return;
     this._pending.set(note.id, note);
+    if (!this.ready) return;                    /* aún no respondió el servidor: sube en cuanto lo haga */
     clearTimeout(this._timer);
     this._timer = setTimeout(() => this.flush(), 600);
   },
@@ -75,6 +76,8 @@ const cloud = {
   async flush(allNotes) {
     if (!this.user || !this.ready) return;
     if (Array.isArray(allNotes)) {
+      const vivas = new Set(allNotes);          /* lo eliminado mientras esperaba no debe volver */
+      for (const [id, n] of this._pending) if (!vivas.has(n)) this._pending.delete(id);
       /* solo sube lo que es más nuevo que lo que hay en la nube, o no existe allí */
       for (const n of allNotes) {
         if (!n?.id || n.kind === 'card') continue;
@@ -90,18 +93,7 @@ const cloud = {
     let failed = 0, big = 0;
     for (const n of batch) {
       try {
-        const payload = {
-          id: n.id,
-          title: n.title || 'Sin título',
-          html: n.html || '',
-          created: n.created || Date.now(),
-          updated: n.updated || Date.now(),
-          deleted: n.deleted || null,
-          pinned: !!n.pinned, due: n.due || null, dueT: !!n.dueT,
-          kind: n.kind === 'board' ? 'board' : 'note',
-          cards: n.kind === 'board' ? (n.cards || []) : [],
-          gone: n.kind === 'board' && n.gone ? n.gone : {}
-        };
+        const payload = toCloud(n);
         if (JSON.stringify(payload).length > MAX_DOC) { big++; continue; }
         await setDoc(doc(db, 'users', uid, 'notes', n.id), payload, { merge: true });
         this._rs.set(n.id, stampOf(payload));

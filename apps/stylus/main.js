@@ -8,13 +8,17 @@ import { createBoard } from './board.js';
 import { buzz } from '../../ui/haptics.js';
 import { loadVersions } from '../../core/versions.js';
 import { st, saveSt, applyTheme } from '../../ui/theme.js';
-import { IDB, withTimeout, okData, stampData, isQuota } from '../../core/storage.js';
+import './types.js';
+import { migrateData, upgrade } from '../../core/format.js';
+import { IDB, OLD_COPY, withTimeout, okData, stampData, isQuota } from '../../core/storage.js';
 import { clean, cleanGone, uid } from '../../core/sanitize.js';
 import { mergeBoardCards } from '../../core/merge.js';
+import { linksOf } from '../../core/links.js';
 import { S } from '../../core/state.js';
 import { createBackup, mdOf } from './backup.js';
 import { createPanel } from './panel.js';
-import { el, fold, plain } from './text.js';
+import { el } from '../../ui/dom.js';
+import { fold, plain } from '../../core/text.js';
 import { createDue } from './due.js';
 
 (async () => {
@@ -74,6 +78,8 @@ let canStore=true, migrate=false; S.useIDB=false;
   else S.data = ix || ls || S.data;
   migrate = S.useIDB && S.data!==ix;                                   /* primera vez en IndexedDB: se copia */
   if(!S.useIDB && lsErr) canStore=false;
+  /* Formato v2: primero una copia intacta en este dispositivo; sin copia no se migra. La primera copia nunca se pisa */
+  if(S.useIDB && await migrateData(S.data, async j=>{ if(typeof await withTimeout(IDB.get(OLD_COPY))!=='string') await withTimeout(IDB.set(OLD_COPY,j),15000); })==='migrado') migrate=true;
 }
 let saveTimer=0, warned=0, quotaFull=false, lastWrite=Promise.resolve();
 function lsWrite(){ try{ localStorage.setItem(KEY, JSON.stringify(S.data)); canStore=true; quotaFull=false; return true; }catch(e){ canStore=false; quotaFull=isQuota(e); return false; } }
@@ -275,10 +281,10 @@ function createNote(){
   S.draftLayer?.destroy(); S.draftLayer=null;
   const now=Date.now();
   if(kindSel==='board' && !$('kind').hidden){
-    const b={id:uid(),kind:'board',title,html:'',created:now,updated:now,deleted:null,cards:[]};
+    const b=upgrade({id:uid(),kind:'board',title,html:'',created:now,updated:now,deleted:null,cards:[]});
     S.data.notes.push(b); persist(b); openBoard(b); return;
   }
-  const note={id:now.toString(36)+Math.random().toString(36).slice(2,8), title, html:'<p><br></p>', created:now, updated:now, deleted:null};
+  const note=upgrade({id:uid(), title, html:'<p><br></p>', created:now, updated:now, deleted:null});
   S.data.notes.push(note);
 
   const src=rel(titleInput.getBoundingClientRect()), scs=getComputedStyle(titleInput);
@@ -506,7 +512,7 @@ function wcNow(){
 }
 function dupNote(n){
   const now=Date.now();
-  S.data.notes.push({...n,cards:n.cards?JSON.parse(JSON.stringify(n.cards)).map(c=>({...c,id:uid()})):undefined,id:now.toString(36)+Math.random().toString(36).slice(2,8),title:(n.title+' (copia)').slice(0,140),created:now,updated:now,deleted:null,pinned:false});
+  S.data.notes.push({...n,cards:n.cards?JSON.parse(JSON.stringify(n.cards)).map(c=>({...c,id:uid()})):undefined,links:linksOf(n),id:uid(),title:(n.title+' (copia)').slice(0,140),created:now,updated:now,deleted:null,pinned:false});
   persist(); pnl.drawList(); toast('Nota duplicada.');
 }
 async function copyNote(n){
@@ -517,7 +523,7 @@ $('todayBtn').addEventListener('click', ()=>{
   let title=new Date().toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   title=title[0].toUpperCase()+title.slice(1);
   let n=alive().find(x=>x.title===title);
-  if(!n){ const now=Date.now(); n={id:now.toString(36)+Math.random().toString(36).slice(2,8),title,html:'<p><br></p>',created:now,updated:now,deleted:null}; S.data.notes.push(n); }
+  if(!n){ const now=Date.now(); n=upgrade({id:uid(),title,html:'<p><br></p>',created:now,updated:now,deleted:null}); S.data.notes.push(n); }
   S.draftLayer?.destroy(); S.draftLayer=null; S.returnTo=null; openNote(n); persist();
   pnl.closePanel(false); show(editorScreen); showMenu(); hub.focusEnd();
 });
@@ -540,7 +546,7 @@ noteTitle.addEventListener('input', () => { if(S.current){ S.current.title=noteT
 noteTitle.addEventListener('blur', () => { if(S.current && !noteTitle.value.trim()){ S.current.title=noteTitle.value='Sin título'; saveSoon(); } });
 noteTitle.addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); editor.focus({preventScroll:true}); hub.setCaret(hub.lines()[0],0); } });
 
-const backup = createBackup({ app, st, saveSt, toast, touch, persist, alive, newDraft, openNote, editor, editorScreen, $,
+const backup = createBackup({ recSigs, app, st, saveSt, toast, touch, persist, alive, newDraft, openNote, editor, editorScreen, $,
   redraw:()=>pnl.drawList(), leavePanel:g=>pnl.closePanel(g),   /* el panel se crea justo después */
   getUseIDB:()=>S.useIDB, getInSet:()=>S.inSet, getLastPointer:()=>S.lastPointer });
 const pnl = createPanel({ $, app, welcome, titleScreen, editorScreen, editor, menuBtn, panel, list, homeBtn, readBtn, readFind, calm, markPurged, persist, applySt, alive, trashed, touch, show, closeLayer, newDraft, showMenu, inEditor:hub.inEditor, capture:hub.capture, restore:hub.restore, swap, exitRow, closeNmenu, openNmenu, vers, saveVers, snapshot, drawHistory, closeFind, boardScreen, boardBack, ICON_BOARD, popMenu, newBoard, openBoard, hideCaret:hub.hideCaret, hideTool:hub.hideTool, openNote, backup, dueOf:()=>due });

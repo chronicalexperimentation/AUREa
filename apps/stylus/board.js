@@ -2,7 +2,9 @@
    Todo el estado propio (selección, gesto, zoom, historial) es privado de este módulo.
    Lo de fuera se recibe en `d`; lo que otros necesitan se devuelve al final. */
 import { S } from '../../core/state.js';
-import { plain, el } from './text.js';
+import { upgrade } from '../../core/format.js';
+import { el } from '../../ui/dom.js';
+import { plain } from '../../core/text.js';
 import { ICON_DOTS } from './icons.js';
 import { clean, COLORS, SHAPES, uid } from '../../core/sanitize.js';
 import { st } from '../../ui/theme.js';
@@ -59,7 +61,7 @@ function popMenu(items,btn,host,right){   /* menú flotante genérico; items: [t
   S.nmenu=m; setTimeout(()=>document.addEventListener('pointerdown',outsideMenu,true));
 }
 function newBoard(){
-  const now=Date.now(), b={id:uid(),kind:'board',title:'Tablero',html:'',created:now,updated:now,deleted:null,cards:[]};
+  const now=Date.now(), b=upgrade({id:uid(),kind:'board',title:'Tablero',html:'',created:now,updated:now,deleted:null,cards:[]});
   S.data.notes.push(b); persist(b); S.returnTo=null; d.pnl.closePanel(false); openBoard(b);
 }
 function openBoard(b){

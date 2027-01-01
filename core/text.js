@@ -1,5 +1,4 @@
-/* Utilidades de texto y DOM de Stylus (sin estado). */
-export function el(tag,cls,text){ const x=document.createElement(tag); if(cls) x.className=cls; if(text!=null) x.textContent=text; if(tag==='button') x.type='button'; return x; }
+/* Texto sin formato y comparación sin tildes. Sin estado de la app: lo usan todas las apps y el registro de tipos. */
 export const fold = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const plainMemo=new Map();
 export const plain = html => {

@@ -1,7 +1,10 @@
 /* Copias de seguridad, importación y exportación de Stylus (JSON de todo, Markdown de una nota, PDF por impresión)
    y medida del espacio usado. mdOf es pura; createBackup recibe lo que necesita de la app. */
 import { S } from '../../core/state.js';
-import { clean, cleanCards } from '../../core/sanitize.js';
+import { clean } from '../../core/sanitize.js';
+import { FORMAT, readNote, stampOf } from '../../core/format.js';
+import { IDB, OLD_COPY, withTimeout } from '../../core/storage.js';
+import { mergeBoardCards, mergeLinks } from '../../core/merge.js';
 
 export function mdOf(n){
   const inl=node=>[...node.childNodes].map(c=>c.nodeType===3?c.data.replace(/\n/g,'<br>'):({B:t=>`**${t}**`,I:t=>`*${t}*`,U:t=>`<u>${t}</u>`}[c.tagName]||(t=>t))(inl(c))).join('');
@@ -18,7 +21,7 @@ export function mdOf(n){
 }
 
 export function createBackup(env){
-const { app, st, saveSt, toast, touch, persist, alive, leavePanel, newDraft, openNote, redraw, editor, editorScreen, $, getUseIDB, getInSet, getLastPointer } = env;
+const { app, st, saveSt, toast, touch, persist, alive, leavePanel, newDraft, openNote, redraw, editor, editorScreen, $, recSigs, getUseIDB, getInSet, getLastPointer } = env;
 const picker=document.createElement('input'); picker.type='file'; picker.accept='.json,application/json'; picker.hidden=true; app.append(picker);
 /* Espacio que ocupan las notas en el navegador (se mide en segundo plano; se muestra la última medida) */
 let usageMsg='';
@@ -43,7 +46,7 @@ async function saveFile(name,type,text){
 }
 async function exportAll(){
   touch(); persist();
-  const out={app:'aurea',version:1,exported:Date.now(),last:S.data.last,notes:S.data.notes};
+  const out={app:'aurea',version:FORMAT,exported:Date.now(),last:S.data.last,notes:S.data.notes};
   if(await saveFile(`aurea-${new Date().toISOString().slice(0,10)}.json`,'application/json',JSON.stringify(out))){
     st.lastBackup=Date.now(); saveSt(); toast('Copia exportada.'); if(getInSet()) redraw();
   }
@@ -67,14 +70,15 @@ picker.addEventListener('change', async()=>{
   if(!d || d.app!=='aurea' || !Array.isArray(d.notes)) return toast('Ese archivo no es una copia de AUREa.');
   touch();
   const prev=JSON.stringify(S.data.notes), prevLast=S.data.last, cid=S.current?.id;
-  const num=v=>Number.isFinite(v)?v:0, stamp=n=>Math.max(num(n.updated),num(n.deleted));
   let add=0, upd=0;
   for(const x of d.notes){
-    if(!x || typeof x.id!=='string' || typeof x.html!=='string') continue;
-    const inc={id:x.id.slice(0,40), title:String(x.title||'Sin título').slice(0,140), html:clean(x.html), created:num(x.created)||Date.now(), updated:num(x.updated)||Date.now(), deleted:num(x.deleted)||null, pinned:!!x.pinned, due:num(x.due)||null, dueT:!!x.dueT, kind:x.kind==='board'?'board':undefined, cards:x.kind==='board'?cleanCards(x.cards):undefined};
+    const inc=readNote(x); if(!inc) continue;
     const mine=S.data.notes.find(n=>n.id===inc.id);
     if(!mine){ S.data.notes.push(inc); add++; }
-    else if(stamp(inc)>stamp(mine)){ Object.assign(mine,inc); upd++; }
+    else if(stampOf(inc)>stampOf(mine)){   /* en los tableros se suman las tarjetas: las que solo están aquí no se pierden */
+      if(mine.kind==='board' && inc.kind==='board'){ const m=mergeBoardCards(mine.cards||[],mine.gone,inc.cards,inc.gone); inc.cards=m.cards; inc.gone=m.gone; }
+      inc.links=mergeLinks(mine.links,inc.links).links; Object.assign(mine,inc); recSigs(mine); upd++;
+    }
   }
   if(!add && !upd) return toast('No había nada nuevo que importar.');
   if(S.current?.deleted){ const o=alive()[0]; if(o) openNote(o); else { S.current=null; S.data.last=null; leavePanel(false); newDraft(); } }
@@ -86,5 +90,11 @@ picker.addEventListener('change', async()=>{
     persist(); if(app.classList.contains('panel-open')) redraw();
   });
 });
-return { pick:()=>picker.click(), usageText, exportAll, exportNote, exportPdf };
+/* Copia intacta que se guardó en el dispositivo antes de pasar al formato v2 */
+async function exportOld(){
+  let t; try{ t=await withTimeout(IDB.get(OLD_COPY)); }catch(e){}
+  if(typeof t!=='string') return toast('No hay copia anterior en este dispositivo.');
+  if(await saveFile('aurea-antes-del-cambio-de-formato.json','application/json',t)) toast('Copia anterior exportada.');
+}
+return { exportOld, pick:()=>picker.click(), usageText, exportAll, exportNote, exportPdf };
 }

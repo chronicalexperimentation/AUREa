@@ -1,6 +1,7 @@
 /* Almacenamiento local: IndexedDB con plan B. Piezas sin dependencias de la página. */
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+export const OLD_COPY='aurea.copia-v1';   /* los datos tal como estaban antes de pasar a v2 */
 export const IDB=(()=>{
   let dbp=null;
   const open=()=>dbp||(dbp=new Promise((ok,no)=>{

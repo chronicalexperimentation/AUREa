@@ -4,7 +4,9 @@ import { S } from '../../core/state.js';
 import { toast } from '../../ui/toast.js';
 import { buzz } from '../../ui/haptics.js';
 import { st, saveSt } from '../../ui/theme.js';
-import { el, fold, plain } from './text.js';
+import { el } from '../../ui/dom.js';
+import { search } from '../../core/search.js';
+import { typeOf } from '../../core/types.js';
 import { GEAR_SVG, ICON_TRASH, ICON_PIN, ICON_DOTS } from './icons.js';
 export function createPanel(env){
 const { $, app, welcome, titleScreen, editorScreen, editor, menuBtn, panel, list, homeBtn, readBtn, readFind, calm, markPurged, persist, applySt, alive, trashed, show, closeLayer, newDraft, showMenu, inEditor, capture, restore, swap, exitRow, closeNmenu, openNmenu, vers, saveVers, snapshot, drawHistory, closeFind, boardScreen, boardBack, ICON_BOARD, popMenu, newBoard, openBoard, hideCaret, hideTool, openNote, backup, dueOf } = env;
@@ -42,22 +44,16 @@ const when = t => {
   if(diff===1) return 'Ayer';
   return fmtDay.format(d);
 };
-function preview(html){ return plain(html).slice(0,90) || 'Sin texto'; }
 /* Al abrir Ajustes el engranaje da una vuelta que se va frenando hasta asentarse junto al título */
 function gearTurn(){
   const g=$('panelName').querySelector('.gear'); if(!g||calm.matches) return;
   g.animate([{transform:'rotate(-360deg) scale(.55)',opacity:0},{transform:'rotate(0deg) scale(1)',opacity:1}],{duration:1100,easing:'cubic-bezier(.22,1,.36,1)'});
 }
-function snip(n,q){
-  const t=plain(n.html), i=fold(t).indexOf(q);
-  if(i<0) return preview(n.html);
-  return (i>24?'…':'')+t.slice(Math.max(0,i-24),i+66);
-}
 function drawList(){
-  const sub=S.inTrash||S.inSet||!!S.hist, q=sub?'':fold(query.trim());
+  const sub=S.inTrash||S.inSet||!!S.hist, q=sub?'':query.trim(), found=q?new Map(search(alive(),q).map(r=>[r.obj,r.text])):null;
   const hasB=alive().some(n=>n.kind==='board'), hasN=alive().some(n=>n.kind!=='board'), both=hasB&&hasN&&!sub;
   $('tabs').hidden=!both; if(both) $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===ptab));
-  const notes=S.inTrash?trashed():alive().filter(n=>q?fold(n.title+' '+plain(n.html)).includes(q):(!both||(n.kind==='board')===(ptab==='board'))).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
+  const notes=S.inTrash?trashed():alive().filter(n=>q?found.has(n):(!both||(n.kind==='board')===(ptab==='board'))).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
   { const pn=$('panelName'); pn.textContent=S.inSet?'Ajustes':S.hist?'Historial':S.inTrash?'Papelera':(both&&!q&&ptab==='board')?'Tableros':'Notas';
     if(S.inSet){ const g=el('i','gear'); g.setAttribute('aria-hidden','true'); g.innerHTML=GEAR_SVG; pn.prepend(g); } }
   $('newBtn').hidden=sub; $('todayBtn').hidden=sub; $('searchBox').hidden=sub; $('trashBack').hidden=!sub; $('panelFoot').hidden=sub;
@@ -71,7 +67,7 @@ function drawList(){
     const row=el('div','row'+(!S.inTrash&&S.screen===editorScreen&&n===S.current?' current':''));
     const open=el(S.inTrash?'div':'button','open'); row.dataset.id=n.id;
     const tt=el('b'); if(n.pinned&&!S.inTrash){ const pi=el('i','pin'); pi.innerHTML=ICON_PIN; tt.append(pi); } if(n.kind==='board'){ const bi=el('i','pin'); bi.innerHTML=ICON_BOARD; tt.append(bi); } tt.append(n.title||'Sin título');
-    open.append(tt, el('small','',`${when(n.updated)}   ${q?snip(n,q):n.kind==='board'?`Tablero · ${n.cards.length} ${n.cards.length===1?'tarjeta':'tarjetas'}`:preview(n.html)}`));
+    open.append(tt, el('small','',`${when(n.updated)}   ${found?.get(n)||typeOf(n).preview(n)}`));
     row.append(open);
     if(S.inTrash){
       const back=el('button','icon-btn restore','Restaurar');
@@ -183,6 +179,7 @@ function drawSettings(){
     el('h3','','Copias'),
     act('Exportar todas las notas', st.lastBackup?`Última copia: ${when(st.lastBackup)}`:'Descarga un archivo .json con todo', backup.exportAll),
     act('Importar una copia','Añade o actualiza notas desde un archivo .json',backup.pick),
+    act('Exportar la copia anterior','Tus notas como estaban antes del cambio de formato',backup.exportOld),
     act('Exportar esta nota (.md)','Como Markdown',()=>{ if(!S.current) return toast('Abre una nota primero.'); backup.exportNote(); }),
     act('Guardar esta nota como PDF','Abre el diálogo de impresión',()=>{ if(!S.current) return toast('Abre una nota primero.'); closePanel(false); backup.exportPdf(); }),
     el('p','note-local',backup.usageText())

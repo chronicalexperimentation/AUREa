@@ -1,6 +1,8 @@
 /* Fechas límite de Stylus: píldora de avisos (lo que vence en 48 h), insignias de vencimiento y selector de fecha y hora. */
 import { S } from '../../core/state.js';
-import { el, plain } from './text.js';
+import { allDates } from '../../core/types.js';
+import { el } from '../../ui/dom.js';
+import { plain } from '../../core/text.js';
 export function createDue(env){
 const { $, ICON_BOARD, alive, app, buzz, calm, cardEl, closeLayer, closeNmenu, closePanel, editorScreen, focusEnd, openBoard, openNote, select, show, showMenu, toast, welcome } = env;
 /* ---------- Avisos de vencimiento: una píldora anuncia lo que vence en las próximas 48 h (una vez al día por elemento) ---------- */
@@ -10,12 +12,8 @@ let dueQ=[], dueBusy=false, dueT=0, dueCur=null, pillY=null;
 const clip=(s,n=70)=>{ s=String(s||'').replace(/\s+/g,' ').trim(); return s.length>n?s.slice(0,n-1).trimEnd()+'…':s; };
 const dueKey=it=>it.o.id+':'+it.o.due;
 function dueItems(){
-  const now=Date.now(), soon=o=>o.due&&!o.deleted&&o.due>=now&&o.due-now<=DUE_WIN, out=[];
-  for(const n of alive()){
-    if(n.kind==='board'){ if(soon(n)) out.push({o:n,b:n,k:'board'}); for(const c of n.cards||[]) if(!c.done&&soon(c)) out.push({o:c,b:n,k:'card'}); }
-    else if(soon(n)) out.push({o:n,k:'note'});
-  }
-  return out.sort((a,b)=>a.o.due-b.o.due);
+  const now=Date.now();
+  return allDates(alive()).filter(d=>!d.done&&d.due>=now&&d.due-now<=DUE_WIN).map(({obj:b,part})=>part?{o:b.cards.find(c=>c.id===part),b,k:'card'}:b.kind==='board'?{o:b,b,k:'board'}:{o:b,k:'note'});
 }
 function dueParts(it){
   const o=it.o;

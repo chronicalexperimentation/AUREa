@@ -2,7 +2,7 @@
 import { toast } from '../../ui/toast.js';
 import { buzz } from '../../ui/haptics.js';
 import { S } from '../../core/state.js';
-import { el } from './text.js';
+import { el } from '../../ui/dom.js';
 import { ICON_TRASH } from './icons.js';
 
 export function createContext(hub){
