@@ -3,10 +3,11 @@
    Lo que depende del resto de la app se recibe en `d`. */
 import { S } from '../../core/state.js';
 import { readNote, stampOf as stamp } from '../../core/format.js';
+import { hashIn, mapCard, mapImages } from '../../core/images.js';
 import { mergeBoardCards, mergeLinks, goneEq } from '../../core/merge.js';
 
 export function createRemote(d){
-const { vers, saveVers, sent, markPurged, sigOf, recSigs, editor, editorScreen, boardScreen, openBoard, openNote, alive, pnl, newDraft, refreshBoardCards, saveLocal, app, persist } = d;
+const { vers, saveVers, sent, markPurged, sigOf, recSigs, editor, editorScreen, boardScreen, openBoard, openNote, alive, pnl, newDraft, refreshBoardCards, saveLocal, app, persist, keepSig, paint, fillHist } = d;
 function applyRemoteNotes(remote){
   const num=v=>Number.isFinite(v)?v:0;
   const lim=Date.now()-30*864e5, bump=new Set();
@@ -66,5 +67,19 @@ function applyRemoteNotes(remote){
   for(const m of bump) persist(m);
 }
 
-return { applyRemoteNotes };
+/* Llegan imágenes que faltaban: se ponen en su sitio sin sellar nada (no es una edición) */
+function applyImages(got){
+  const f=u=>got.get(hashIn(u))||u; let changed=false;
+  for(const n of S.data.notes){
+    const html=mapImages({html:n.html},f).html; if(html!==n.html){ n.html=html; changed=true; }
+    for(const c of n.cards||[]) {
+      const m=mapCard(c,f); if(m===c) continue;
+      keepSig(c,()=>{ c.html=m.html; c.img=m.img; }); changed=true; if(n===S.board) paint(c);
+    }
+  }
+  fillHist(c=>mapCard(c,f));
+  editor.querySelectorAll('img').forEach(i=>{ const u=i.getAttribute('src'), v=f(u); if(v!==u) i.src=v; });
+  if(changed) saveLocal();
+}
+return { applyRemoteNotes, applyImages };
 }

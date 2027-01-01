@@ -10,6 +10,9 @@ Lo que las pruebas automáticas no pueden ver: dedos, teclado en pantalla y la n
 - [ ] Ajustes → Exportar la copia anterior descarga un archivo.
 - [ ] Editar una nota: el estado de la nube vuelve a «Sincronizado con Google». Si se queda en «Pendiente», las reglas de Firestore pueden estar rechazando los campos nuevos.
 
+- [ ] Comparar las reglas de Firestore con `docs/firestore.rules`.
+- [ ] Añadir una foto a una nota: el estado dice «Sincronizado con Google», sin mencionar reglas, y la foto aparece en el otro dispositivo.
+
 ## Lo básico (móvil y ordenador)
 
 - [ ] Crear una nota, escribir, cerrar la app y volver a abrirla: el texto sigue.

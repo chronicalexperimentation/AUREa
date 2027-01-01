@@ -26,7 +26,7 @@ Actualizado el 1 de enero de 2027. Es lo más caro de cambiar cuando ya hay dato
 ## 3. Reglas
 
 1. **Lo que se edita por partes se fusiona por partes**: tarjeta, fila, casilla, vínculo. Cada parte lleva su sello (`updated`) y, al borrarse, una lápida con caducidad.
-2. **Nada que crezca sin límite va en un solo documento** (Firestore limita a 1 MiB). Cada fila de Matrix va en su propio documento. Las notas siguen siendo un documento, y las imágenes saldrán del HTML (Fase 3).
+2. **Nada que crezca sin límite va en un solo documento** (Firestore limita a 1 MiB). Cada fila de Matrix va en su propio documento. Las notas siguen siendo un documento, y las imágenes van aparte (sección 10).
 3. **Lo simple que no se reconoce se conserva** (texto corto, número, sí/no), aunque esta versión no lo entienda. El HTML sigue saneándose.
 4. **Migrar no destruye**: exportación previa, lectura de ambos formatos y borrado del viejo solo tras verificar el nuevo.
 5. **Lo calculado no se guarda, se calcula**: totales, promedios, columnas calculadas y completados por meta. Se guarda la *orden* y se lee siempre a la vista (nada de fórmulas invisibles).
@@ -75,13 +75,22 @@ Cada tipo declara, en un módulo pequeño **solo de datos** que Home puede carga
 ## 9. Colaboración entre dos personas (diseño)
 
 - Un único espacio compartido: cada objeto es «mío» o «nuestro» (`space`). Las colecciones personales no se tocan. Lo compartido iría en `spaces/{id}/…`.
-- **Reglas de seguridad de Firebase:** lo más delicado; se escriben y se prueban antes de usarse. Afectan también a Storage.
+- **Reglas de seguridad de Firebase:** lo más delicado; se escriben y se prueban antes de usarse. Cubren también las imágenes.
 - **Dos personas en la misma nota a la vez:** sin resolver. Opciones: aceptarlo con aviso «alguien más está editando», fusionar por párrafos, o edición simultánea real (mucho trabajo). En tableros y tablas no hay problema: se fusionan por parte.
 
 ## 10. Nube y migración
 
 - `users/{uid}/notes` **no se mueve ni se renombra**. Cada app nueva tendrá su colección.
 - Es una app personal: al cambiar el formato, **exportar y abrir la app con conexión en todos los dispositivos antes de editar**.
+
+**Imágenes** (`core/images.js`, `core/sync.js`)
+- En la nube, cada imagen es un documento: `users/{uid}/images/{huella}` → `{ data, created }`. La huella es el SHA-256 de la imagen, así que la misma imagen se guarda una sola vez.
+- En su lugar, la nota lleva una marca: un GIF transparente válido terminado en `#aurea:{huella}`. Una versión antigua de la app la ve como un hueco, pero no la pierde al editar.
+- Primero suben las imágenes y después la nota. Las menores de 4000 caracteres se quedan dentro.
+- **En el dispositivo la imagen sigue dentro de la nota** (y en las copias exportadas). Si aún no ha bajado, queda la marca y se completa sola.
+- Las notas antiguas se separan la próxima vez que se editan; no se reescribe nada de golpe.
+- Si las reglas de Firestore no permiten `images`, las notas suben como antes, con la imagen dentro, y Ajustes lo dice. Reglas propuestas: `docs/firestore.rules`.
+- *Pendiente:* las imágenes que ya nadie usa no se borran de la nube. Borrarlas sin riesgo exige saber que ningún dispositivo sin conexión las necesita.
 
 ## 11. Decisiones abiertas
 

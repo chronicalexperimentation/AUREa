@@ -110,6 +110,8 @@ function stampCards(b){
   if(b?.kind!=='board'||!b.cards) return;
   const now=Date.now(); for(const c of b.cards){ const g=sigCard(c), o=cardSig.get(c.id); if(o!==undefined && o!==g) c.updated=now; cardSig.set(c.id,g); }
 }
+/* Cambia una tarjeta sin que cuente como edición; si ya tenía cambios sin sellar, siguen contando */
+function keepSig(c,fn){ const clean=cardSig.get(c.id)===sigCard(c); fn(); if(clean) cardSig.set(c.id,sigCard(c)); }
 for(const b of S.data.notes) recSigs(b);
 const sigOf=n=>n.updated+'|'+n.deleted+'|'+(n.pinned?1:0);
 const sent=new Map(S.data.notes.map(n=>[n.id,sigOf(n)]));   /* lo último que se encoló a la nube */
@@ -463,7 +465,7 @@ $('findClose').addEventListener('click',closeFind);
 /* ================= Tableros (ver board.js) ================= */
 const board = createBoard({ $, app, editor, editorScreen, calm, EASE, cardSig, CARD_KEYS, persist, setReading, show, showMenu, openNote, focusEnd:hub.focusEnd, placeCaret:(...a)=>hub.placeCaret(...a), rest:(...a)=>hub.rest(...a), touch, closeFind, hideTool:(...a)=>hub.hideTool(...a), hideCaret:(...a)=>hub.hideCaret(...a), fileToURL:(...a)=>hub.fileToURL(...a), saveSoon,
   reading:()=>reading, canStore:()=>canStore, lastWrite:()=>lastWrite, get due(){ return due; }, get pnl(){ return pnl; } });
-const { bRecord, syncBoardFocus, boardScreen, boardBack, openBoard, imgFileOf, coarse, boardOf, bCanvas, cardOf, select, openCardMenu, addCard, addImgCard, imgErr, bStep, delCards, setReframe, backToBoard, cardEl, ICON_BOARD, newBoard, refreshBoardCards, selCount, selList, zoom, getReframe } = board;
+const { bRecord, syncBoardFocus, boardScreen, boardBack, openBoard, imgFileOf, coarse, boardOf, bCanvas, cardOf, select, openCardMenu, addCard, addImgCard, imgErr, bStep, delCards, setReframe, backToBoard, cardEl, paintCard, fillHist, ICON_BOARD, newBoard, refreshBoardCards, selCount, selList, zoom, getReframe } = board;
 /* ---------- Atajos, sangría, enlaces, contador, duplicar y nota de hoy ---------- */
 const MD=new Map([['#','h'],['-','bullet'],['*','bullet'],['1.','number'],['[]','check'],['>','quote']]);
 function indentLines(dir){
@@ -582,12 +584,12 @@ Promise.race([document.fonts?.ready ?? Promise.resolve(), wait(1200)]).then(intr
 
 /* ============ 3.3 · Sincronización: recepción desde la nube ============ */
 hooks.getNotes = () => S.data.notes;
-const { applyRemoteNotes } = createRemote({ vers, saveVers, sent, markPurged, sigOf, recSigs, editor, editorScreen, boardScreen, openBoard, openNote, alive, pnl, newDraft, refreshBoardCards, saveLocal, app, persist });
+const { applyRemoteNotes, applyImages } = createRemote({ keepSig, fillHist, paint:c=>{ if(cardEl(c)) paintCard(c); }, vers, saveVers, sent, markPurged, sigOf, recSigs, editor, editorScreen, boardScreen, openBoard, openNote, alive, pnl, newDraft, refreshBoardCards, saveLocal, app, persist });
 if(migrate) saveLocal();   /* migración única desde localStorage */
 /* Enganche para las pruebas (tests/smoke.py): no se usa en la app */
 window.__aureaTest={ toast, mergeBoardCards, applyRemoteNotes, getData:()=>S.data, whenSaved:()=>lastWrite };
 /* El módulo de Firebase se ejecuta DESPUÉS de este script (los módulos son diferidos):
    dejamos los enganches listos y el módulo los recoge al arrancar. */
-Object.assign(hooks, { onSync: applyRemoteNotes, onAuthUi: () => { if(app.classList.contains('panel-open') && S.inSet) pnl.drawList(); } });
+Object.assign(hooks, { onSync: applyRemoteNotes, onImages: applyImages, onAuthUi: () => { if(app.classList.contains('panel-open') && S.inSet) pnl.drawList(); } });
 /* ============ Fin 3.3 ============ */
 })().catch(e=>console.error('AUREa:',e)).finally(appReady);

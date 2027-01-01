@@ -3,6 +3,7 @@
    Lo de fuera se recibe en `d`; lo que otros necesitan se devuelve al final. */
 import { S } from '../../core/state.js';
 import { upgrade } from '../../core/format.js';
+import { hashIn } from '../../core/images.js';
 import { el } from '../../ui/dom.js';
 import { closeLayer } from '../../ui/layer.js';
 import { closeMenu, openMenu } from '../../ui/menu.js';
@@ -38,6 +39,7 @@ function bApply(sn){
   S.board.cards=sn.map(x=>{ const o=cur.get(x.id); delete gone[x.id]; if(o&&sameCard(o,x)) return o; return {...x,updated:now}; });
   S.board.updated=now; refreshBoardCards(old); persist();
 }
+const fillHist=f=>{ if(bHist) bHist.st=bHist.st.map(s=>s.map(f)); };   /* imágenes que llegan tarde: también en el historial */
 function bBatch(fn){ const was=bApplying; bApplying=true; try{ fn(); } finally{ bApplying=was; } if(!was) bRecord(); }   /* varios cambios = un solo paso del historial */
 function bStep(d){
   if(!S.board||gest||mq||S.screen!==boardScreen) return; bRecord();
@@ -86,7 +88,7 @@ function paintCard(c){
   body.innerHTML=clean(c.html); e.querySelector('.c-t').textContent=t||'Sin título'; e.setAttribute('aria-label',t||'Tarjeta vacía');
   im.hidden=!c.img; const pic=im.firstChild; if(c.img&&pic.getAttribute('src')!==c.img) pic.src=c.img; e.dataset.notext=plain(c.html)?'':'1';
   e.dataset.fit=c.imgFit==='contain'?'contain':'cover'; im.style.setProperty('--ar',c.iar||1.333); im.style.setProperty('--ox',(c.imgX??50)+'%'); im.style.setProperty('--oy',(c.imgY??50)+'%');
-  if(c.img&&!c.iar){ const k=()=>{ if(pic.naturalWidth){ c.iar=pic.naturalWidth/pic.naturalHeight; im.style.setProperty('--ar',c.iar); } }; pic.complete?k():pic.addEventListener('load',k,{once:true}); }   /* proporción real, para que la imagen no deje franjas */
+  if(c.img&&!c.iar&&!hashIn(c.img)){ const k=()=>{ if(pic.naturalWidth){ c.iar=pic.naturalWidth/pic.naturalHeight; im.style.setProperty('--ar',c.iar); } }; pic.complete?k():pic.addEventListener('load',k,{once:true}); }   /* proporción real, para que la imagen no deje franjas */
   e.dataset.done=c.done&&c.shape==='task'?'1':''; e.querySelector('.c-head .due')?.remove(); if(c.due) e.querySelector('.c-head').append(d.due.dueBadge(c,e.dataset.done==='1'));
   refit(e);
 }
@@ -524,5 +526,5 @@ function refreshBoardCards(old){   /* sin reiniciar el zoom ni el desplazamiento
   if(!bApplying&&bHist&&bHist.id===S.board.id) bHist.st[bHist.i]=bSnap();   /* lo que llega de la nube no se deshace */
 }
 
-return { boardScreen, bView, bCanvas, bTitle, bMag, gX, gY, boardBack, CNAME, SNAME, ICON_BOARD, FH, GAP, SNAP, MARGIN, coarse, eh, bSnap, bSame, bRecord, bApply, bBatch, bStep, cardEl, cardOf, boardOf, firstLine, newBoard, openBoard, sizeCanvas, makeCard, paintCard, refit, select, syncBoardFocus, moveMag, placeMag, bCtl, placeCtl, bBox, setSel, tickMq, near, axis, applyGest, tick, cloneDrag, endGest, mpEnd, setReframe, toggleFit, startPan, fitCard, addCard, editCard, flipSheet, backToBoard, dupCard, delCard, delCards, openCardMenu, imgIn, imgCardBox, setCardImg, isImg, imgFileOf, imgErr, CARD_STEPS, imgDim, imgAR, imgNew, addImgCard, fitBtn, LZ, zMin, syncZ, applyZ, setZoom, tween, zoomTo, fitZoom, tMid, tDist, pinchTick, pinchEnd, sameCard, refreshBoardCards, selCount:()=>sels.size, selList:()=>[...sels], zoom:()=>bZ, getReframe:()=>reframe };
+return { boardScreen, bView, bCanvas, bTitle, bMag, gX, gY, boardBack, CNAME, SNAME, ICON_BOARD, FH, GAP, SNAP, MARGIN, coarse, eh, bSnap, bSame, bRecord, fillHist, bApply, bBatch, bStep, cardEl, cardOf, boardOf, firstLine, newBoard, openBoard, sizeCanvas, makeCard, paintCard, refit, select, syncBoardFocus, moveMag, placeMag, bCtl, placeCtl, bBox, setSel, tickMq, near, axis, applyGest, tick, cloneDrag, endGest, mpEnd, setReframe, toggleFit, startPan, fitCard, addCard, editCard, flipSheet, backToBoard, dupCard, delCard, delCards, openCardMenu, imgIn, imgCardBox, setCardImg, isImg, imgFileOf, imgErr, CARD_STEPS, imgDim, imgAR, imgNew, addImgCard, fitBtn, LZ, zMin, syncZ, applyZ, setZoom, tween, zoomTo, fitZoom, tMid, tDist, pinchTick, pinchEnd, sameCard, refreshBoardCards, selCount:()=>sels.size, selList:()=>[...sels], zoom:()=>bZ, getReframe:()=>reframe };
 }

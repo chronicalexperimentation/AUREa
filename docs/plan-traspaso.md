@@ -28,14 +28,14 @@ Una suite sencilla de apps, de uso **personal y para dos personas** (el usuario 
 index.html              cáscara
 sw.js                   service worker; su lista SHELL debe incluir todos los módulos (lo comprueba tests/cascara.cjs)
 core/                   cloud.js (puente sin dependencias), sync.js (Firebase), storage.js, state.js,
-                        sanitize.js, format.js (v1 → v2, leer y subir), merge.js (fusión por partes),
+                        sanitize.js, images.js (imágenes en la nube), format.js (v1 → v2, leer y subir), merge.js (fusión por partes),
                         types.js (registro), links.js, search.js, text.js, versions.js
 ui/                     tokens.css, kit.css, estilos.css (solo Stylus), demo.html (muestra del kit),
                         dom.js, motion.js, layer.js, menu.js, controls.js, datepicker.js, due.js,
                         theme.js, toast.js, haptics.js
 apps/stylus/            main.js, types.js (lo que declara al resto), board.js, editor.js, format.js, context.js,
                         due.js, panel.js, remote.js, backup.js, speller.js, icons.js
-docs/                   contrato-datos.md, plan-traspaso.md, comprobacion-manual.md
+docs/                   contrato-datos.md, plan-traspaso.md, comprobacion-manual.md, firestore.rules (propuesta)
 tests/                  *.cjs (Playwright + Chromium, sin red)
 ```
 
@@ -48,13 +48,13 @@ tests/                  *.cjs (Playwright + Chromium, sin red)
 - **Casillas del tablero** se marcan sin abrir el editor.
 - Menú contextual con Seleccionar y Seleccionar todo.
 
-**Pruebas** (`npm test` las corre todas; cada una, con `node tests/<nombre>.cjs .`): `smoke`, `board`, `remote`, `editor`, `editor-extra`, `sync` (Firebase simulado), `seleccion`, `resaltar`, `fusion`, `formato` (migración, vínculos, búsqueda, importar), `kit` y `cascara`. Además `tests/undef.cjs` busca nombres sin definir. **Todas pasan, pero solo en Chromium simulado y sin red.** No hay prueba automática de las asas de selección ni del teclado en pantalla.
+**Pruebas** (`npm test` las corre todas; cada una, con `node tests/<nombre>.cjs .`): `smoke`, `board`, `remote`, `editor`, `editor-extra`, `sync` (Firebase simulado), `seleccion`, `resaltar`, `fusion`, `formato` (migración, vínculos, búsqueda, importar), `imagenes` (dos dispositivos con una nube común), `kit` y `cascara`. Además `tests/undef.cjs` busca nombres sin definir. **Todas pasan, pero solo en Chromium simulado y sin red.** No hay prueba automática de las asas de selección ni del teclado en pantalla.
 
 ## 4. Lo que falta verificar
 
 - **En un teléfono real:** la barra de selección (no salía en móvil; se corrigió, sin ver funcionar), las casillas del tablero y Resaltar (¿se distingue la punta del icono a tamaño real? ¿cabe la barra en pantallas estrechas? ocupa ~328 px).
 - La sincronización con Firebase real ya se probó con dos dispositivos y funciona. Lo posterior (campos desconocidos, resaltado, casillas) no.
-- **El formato v2 con Firebase real y dos dispositivos.** Si las reglas de Firestore solo admiten ciertos campos, rechazarían los nuevos (`type`, `v`, `links`): las reglas no están en el repositorio.
+- **El formato v2 con Firebase real y dos dispositivos.** Si las reglas de Firestore solo admiten ciertos campos, rechazarían los nuevos (`type`, `v`, `links`) y quizá la colección `images`: las reglas no están en el repositorio.
 - La lista completa está en `docs/comprobacion-manual.md`.
 
 ## 5. Decisiones de producto tomadas
@@ -80,7 +80,7 @@ tests/                  *.cjs (Playwright + Chromium, sin red)
 - **Fase 0** (preparar el terreno): hecha en lo esencial. La lista de comprobación está en `docs/comprobacion-manual.md`. Falta que el usuario exporte una copia de sus datos reales antes de publicar la v2.
 - **Fase 1:** cerrada.
 - **Fase 2** (núcleo y contrato): los seis pasos están hechos en el código; falta la comprobación en dispositivos reales.
-- **Fase 3** (adjuntos): imágenes fuera del HTML (base64 → huella en IndexedDB + Firebase Storage), con reglas de Storage, migración reversible y exportación previa.
+- **Fase 3** (adjuntos): hecha en el código. Las imágenes van en documentos propios de Firestore (no en Storage, por decisión del usuario); ver la sección 10 del contrato. Falta probarla con Firebase real.
 - **Fase 4** (Home): cáscara con rutas `#/…`, vistas Hoy, Agenda y Calendario, búsqueda global, vínculos visibles, papelera y avisos comunes, un solo `sw.js`, prueba como PWA y sin conexión.
 - **Fase 5** (Matrix): **antes de programar, un prototipo de interfaz** en un solo archivo, con datos de mentira y la misma forma que el contrato. Resuelve: tipo de columna, alta de filas en móvil, tabla grande en teléfono, totales, filtro.
 - *(La antigua Fase 6, Reminder, desaparece: queda dentro de la Fase 4.)*

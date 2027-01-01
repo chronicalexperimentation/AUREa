@@ -1,9 +1,10 @@
 /* Sincronización con Firebase (autenticación, Firestore). Se arranca como módulo y espera a que la app local esté lista. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import { setCloud, hooks, ready } from './cloud.js';
 import { stampOf, toCloud } from './format.js';
+import { MIN_IMG, hashIn, hashOf, imagesOf, isImg, mapImages, missingIn, refTo } from './images.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyDI3BoH-rAVqzzXr0RsLBt8zUO8TaouCZA",
@@ -37,6 +38,66 @@ const cloud = {
   _pending: new Map(),
   _rs: new Map(),          /* id -> sello (updated/deleted) conocido en la nube */
   _timer: 0,
+  /* Imágenes: cada una en users/{uid}/images/{huella} */
+  _img: new Map(),         /* huella -> imagen, lo que ya está en este dispositivo */
+  _hash: new Map(),        /* imagen -> huella */
+  _have: new Set(),        /* huellas que ya están en la nube */
+  _up: new Map(),          /* huella -> subida en curso */
+  _get: false,             /* hay una descarga en curso */
+  _again: false,
+  _inline: false,          /* las reglas no dejan usar `images`: las imágenes siguen dentro de la nota */
+  _reset() {
+    clearTimeout(this._timer); this._pending.clear(); this._rs.clear(); this.ready = false;
+    this._img.clear(); this._hash.clear(); this._have.clear(); this._up.clear(); this._inline = false;
+  },
+  async _learn(n) {        /* calcula la huella de las imágenes que lleva una nota */
+    if (!globalThis.crypto?.subtle) return;
+    for (const u of imagesOf(n)) {
+      if (u.length < MIN_IMG || u.length > MAX_DOC || this._hash.has(u) || !isImg(u)) continue;
+      const h = await hashOf(u); this._hash.set(u, h); this._img.set(h, u);
+    }
+  },
+  _upload(uid, h) {
+    if (this._have.has(h)) return null;
+    if (!this._up.has(h)) this._up.set(h, setDoc(doc(db, 'users', uid, 'images', h), { data: this._img.get(h), created: Date.now() })
+      .then(() => { this._have.add(h); }).finally(() => this._up.delete(h)));
+    return this._up.get(h);
+  },
+  /* Lo que sube de una nota: primero sus imágenes y después ella, con marcas en su lugar */
+  async _pack(n, uid) {
+    for (;;) {
+      const t = stampOf(n); await this._learn(n);
+      const full = toCloud(n), used = new Set();
+      if (this._inline) return full;
+      const slim = mapImages(full, u => { const h = this._hash.get(u); if (!h) return u; used.add(h); return refTo(h); });
+      try { for (const h of used) await this._upload(uid, h); }
+      catch (e) { if (e?.code !== 'permission-denied') throw e; this._inline = true; continue; }
+      if (stampOf(n) === t) return slim;       /* si cambió mientras subían las imágenes, se prepara otra vez */
+    }
+  },
+  /* Descarga las imágenes que faltan y se las pasa a la app */
+  async fetchImages() {
+    if (this._get) { this._again = true; return; }
+    if (!this.user) return;
+    const uid = this.user.uid, ids = [...missingIn(hooks.getNotes())]; if (!ids.length) return;
+    this._get = true; this._again = false;
+    try {
+      const known = ids.filter(h => this._img.has(h)); if (known.length) hooks.onImages?.(new Map(known.map(h => [h, this._img.get(h)])));
+      const left = ids.filter(h => !this._img.has(h));
+      const worker = async () => {
+        for (let h; (h = left.shift());) {
+          try {
+            const s = await getDoc(doc(db, 'users', uid, 'images', h)), u = s.exists() ? s.data().data : null;
+            if (this.user?.uid !== uid) return;
+            if (!isImg(u)) continue;
+            this._img.set(h, u); this._hash.set(u, h); this._have.add(h); hooks.onImages?.(new Map([[h, u]]));
+          } catch (_) { /* sin conexión: se vuelve a pedir más tarde */ }
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    } finally { this._get = false; }
+    if (this._again) this.fetchImages();       /* pidieron más mientras descargaba */
+  },
 
   async login() {
     const provider = new GoogleAuthProvider();
@@ -50,8 +111,7 @@ const cloud = {
   },
   async logout() {
     if (this._unsub) { this._unsub(); this._unsub = null; }
-    clearTimeout(this._timer);
-    this._pending.clear(); this._rs.clear(); this.ready = false;
+    this._reset();
     await signOut(auth);
   },
   queue(note) {
@@ -93,7 +153,8 @@ const cloud = {
     let failed = 0, big = 0;
     for (const n of batch) {
       try {
-        const payload = toCloud(n);
+        const payload = await this._pack(n, uid);
+        if (this.user?.uid !== uid) return;
         if (JSON.stringify(payload).length > MAX_DOC) { big++; continue; }
         await setDoc(doc(db, 'users', uid, 'notes', n.id), payload, { merge: true });
         this._rs.set(n.id, stampOf(payload));
@@ -106,19 +167,21 @@ const cloud = {
       clearTimeout(this._timer); this._timer = setTimeout(() => this.flush(), 15000);
     } else if (big) {
       this.status = `Sincronizado, salvo ${big} nota(s) demasiado grande(s) (¿muchas imágenes?)`;
+    } else if (this._inline) {
+      this.status = 'Sincronizado, con las imágenes dentro de las notas (faltan reglas de Firestore)';
     } else {
       this.status = 'Sincronizado con Google';
     }
     this.onAuthUi?.();
+    this.fetchImages();
   }
 };
 Object.assign(cloud, { onSync: hooks.onSync, onAuthUi: hooks.onAuthUi });
 setCloud(cloud);
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   if (cloud._unsub) { cloud._unsub(); cloud._unsub = null; }
-  clearTimeout(cloud._timer);
-  cloud._pending.clear(); cloud._rs.clear(); cloud.ready = false;
+  cloud._reset();
   cloud.user = user || null;
   if (!user) {
     cloud.status = 'Sin conectar';
@@ -128,6 +191,8 @@ onAuthStateChanged(auth, (user) => {
   cloud.status = 'Conectado · sincronizando…';
   cloud.onAuthUi?.();
 
+  for (const n of hooks.getNotes()) { try { await cloud._learn(n); } catch (_) {} }   /* para reconocer las imágenes que ya están aquí */
+  if (cloud.user !== user) return;
   let first = true;
   const colRef = collection(db, 'users', user.uid, 'notes');
   cloud._unsub = onSnapshot(colRef, { includeMetadataChanges: true }, (snap) => {
@@ -138,9 +203,10 @@ onAuthStateChanged(auth, (user) => {
       const d = ch.doc.data();
       cloud._rs.set(ch.doc.id, stampOf(d));
       if (skip.has(ch.doc.id)) return;
-      remote.push({ ...d, kind: d.kind === 'board' ? 'board' : undefined });
+      for (const u of imagesOf(d)) { const h = hashIn(u); if (h) cloud._have.add(h); }
+      remote.push({ ...mapImages(d, u => cloud._img.get(hashIn(u)) || u), kind: d.kind === 'board' ? 'board' : undefined });
     });
-    if (remote.length && cloud.onSync) cloud.onSync(remote);
+    if (remote.length && cloud.onSync) { cloud.onSync(remote); cloud.fetchImages(); }
     /* Solo cuando el servidor respondió (no la caché) comparamos y subimos lo local más nuevo */
     if (first && !snap.metadata.fromCache) {
       first = false;
@@ -154,3 +220,4 @@ onAuthStateChanged(auth, (user) => {
     cloud.onAuthUi?.();
   });
 });
+addEventListener('online', () => cloud.fetchImages());

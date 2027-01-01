@@ -1,0 +1,10 @@
+// Propuesta: cada persona lee y escribe solo lo suyo. No se aplica sola.
+// Comparar con las reglas actuales (consola de Firebase → Firestore → Reglas) antes de cambiar nada.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{coleccion}/{id} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

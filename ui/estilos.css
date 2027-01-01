@@ -444,6 +444,8 @@ header::after{content:"";position:absolute;left:0;right:0;top:100%;height:24px;b
 #imgH.on{opacity:1;visibility:visible;scale:1;transition:opacity .25s,scale .45s cubic-bezier(.34,1.5,.5,1),visibility 0s}
 #imgH.left{cursor:nesw-resize}#imgH.left svg{transform:scaleX(-1)}
 #imgH svg{width:14px;height:14px;stroke-width:2.2}
+/* Imagen que aún no ha bajado de la nube: un hueco tranquilo */
+:is(#editor,.c-body) img[src*="#aurea:"]{width:min(100%,260px);height:120px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
 #sheet img{max-width:100%;border-radius:6px}
 
 /* ===== Móvil: controles cómodos al toque con cualquier zoom, e imágenes con tamaño sensato ===== */

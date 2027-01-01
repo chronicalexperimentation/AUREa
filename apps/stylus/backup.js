@@ -3,6 +3,7 @@
 import { S } from '../../core/state.js';
 import { clean } from '../../core/sanitize.js';
 import { FORMAT, readNote, stampOf } from '../../core/format.js';
+import { missingIn } from '../../core/images.js';
 import { IDB, OLD_COPY, withTimeout } from '../../core/storage.js';
 import { mergeBoardCards, mergeLinks } from '../../core/merge.js';
 
@@ -46,6 +47,11 @@ async function saveFile(name,type,text){
 }
 async function exportAll(){
   touch(); persist();
+  const faltan=missingIn(S.data.notes).size;   /* imágenes que aún no han bajado de la nube */
+  if(faltan) return toast(`${faltan===1?'Falta 1 imagen':`Faltan ${faltan} imágenes`} por descargar. Conéctate y vuelve a exportar.`,()=>saveAll(),'Exportar igual');
+  await saveAll();
+}
+async function saveAll(){
   const out={app:'aurea',version:FORMAT,exported:Date.now(),last:S.data.last,notes:S.data.notes};
   if(await saveFile(`aurea-${new Date().toISOString().slice(0,10)}.json`,'application/json',JSON.stringify(out))){
     st.lastBackup=Date.now(); saveSt(); toast('Copia exportada.'); if(getInSet()) redraw();
