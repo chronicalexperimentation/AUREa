@@ -64,8 +64,12 @@ td input{position:absolute;inset:0;width:100%;height:100%;padding:0 12px;backgro
 .totales button{min-height:36px}
 /* barra de acciones */
 #dock{flex:none;border-top:1px solid var(--line);background:var(--surface);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));min-height:106px}
-#dock p{margin:0 16px 8px;min-height:22px;font-size:14px;line-height:1.5;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#dock p b{color:var(--ink);font-weight:600}
+#dock p{margin:0 16px 8px;min-height:44px;font-size:14px;line-height:1.55;color:var(--muted)}
+#dock p>strong{display:block;font:600 15.5px/1.4 var(--serif);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Jerarquía de las frases: solo los nombres de casillas, filas y columnas pesan; el resto acompaña */
+.nom{color:var(--ink);font-weight:600}
+.fl{color:var(--faint);padding:0 .3em;font-weight:400}
+.est{display:inline-block;padding:0 7px;border-radius:7px;border:1px solid;color:var(--ink);font-size:.9em;line-height:1.45}
 #dock div{display:flex;gap:8px;overflow-x:auto;padding:0 16px;scrollbar-width:none}
 #dock .pill{height:44px;padding:0 16px;background:var(--accent-soft);color:var(--ink)}
 #dock .pill.ac{background:var(--accent);color:var(--on-accent)}
@@ -77,14 +81,19 @@ td input{position:absolute;inset:0;width:100%;height:100%;padding:0 12px;backgro
 #hoja{width:min(520px,100%);max-height:min(82%,640px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;box-shadow:var(--shadow);transform:translateY(24px);transition:transform .45s var(--ease);padding-bottom:env(safe-area-inset-bottom,0px)}
 #velo.show #hoja{transform:none}
 @media(min-width:760px){#velo{align-items:center}#hoja{border-radius:26px;border-bottom:1px solid var(--line)}}
-#hoja>header{padding:10px 8px 0 20px}#hoja h2{flex:1;margin:0;font:600 19px/1.3 var(--serif)}
-.frase{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 20px 10px;font:400 17px/1.5 var(--serif)}
-.frase button{min-height:34px;padding:0 10px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:600}
-.frase i{font-style:normal;color:var(--faint);border-bottom:2px solid var(--accent);padding:0 14px}
+#hoja>header{padding:10px 8px 0 20px}#hoja h2{flex:1;min-width:0;margin:0;font:400 15px/1.4 var(--sans);color:var(--muted)}#hoja h2.t{font:600 19px/1.3 var(--serif);color:var(--ink)}
+.frase{margin:2px 20px 12px;font:400 16.5px/1.5 var(--sans);color:var(--muted)}
+.frase button{display:inline;min-height:36px;padding:5px 2px;color:var(--muted);text-align:left;border-radius:6px}
+.frase button>span:not(.fl):not(.est),.frase button>.nom{text-decoration:underline dotted var(--faint) 1.5px;text-underline-offset:5px}
+@media(hover:hover){.frase button:hover{background:var(--accent-soft)}}
+.frase i{font-style:normal;color:var(--accent);border-bottom:2px solid var(--accent);padding:0 12px}
 .lista{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 10px 14px}
-.lista h3{margin:14px 10px 4px;font:600 13px/1.4 var(--sans);color:var(--muted)}
+.lista h3{margin:16px 12px 2px;font:400 13px/1.4 var(--sans);color:var(--muted)}
+.lista h3.q{margin:4px 12px 0;font:600 18px/1.35 var(--serif);color:var(--ink)}
 .lista .o{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:6px 12px;border-radius:14px;text-align:left;font-size:16px}
-.lista .o small{margin-left:auto;text-align:right;color:var(--muted);font-size:13px;flex:none;max-width:55%}
+.lista .o::after{content:"›";color:var(--faint);font-size:19px;line-height:1}
+.lista .o>span{flex:1;min-width:0}
+.lista .o small{text-align:right;color:var(--muted);font-size:13px;flex:none;max-width:55%}
 @media(hover:hover){.lista .o:hover{background:var(--accent-soft)}}.lista .o:focus-visible{background:var(--accent-soft)}
 .campo{display:grid;gap:6px;padding:8px 10px}.campo>label,.campo>.l{font-size:13.5px;color:var(--muted)}
 .campo input{height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--line);font-size:16px;width:100%}.campo input:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 1px var(--accent)}
@@ -215,20 +224,26 @@ function texto(t,rid,c){
 }
 
 /* ================= La frase: qué hace cada cosa, siempre legible ================= */
+/* Marcas dentro del texto: N(nombre) pesa, E(estado) lleva su color, FL es la flecha entre pasos. rico() las pinta; liso() las quita */
+const N=x=>`\x01${x}\x02`, E=x=>`\x04${x?.c||'papel'}|${x?.name||'?'}\x02`, FL='\x03';
+const liso=x=>x.replace(/\x04\w+\|/g,'').replace(/ ?\x03 ?/g,' ').replace(/[\x01\x02]/g,'');
+const flecha=()=>{ const f=el('span','fl','→'); f.setAttribute('aria-hidden','true'); return f; };
+function rico(x){ return (x.match(/\x01[^\x02]*\x02|\x04[^\x02]*\x02|\x03|[^\x01\x03\x04]+/g)||[]).map(p=>{ const k=p[0], v=p.slice(1,-1); if(k==='\x01') return el('span','nom',v); if(k==='\x03') return flecha();
+  if(k==='\x04'){ const [c,n]=v.split('|'), e=el('span','est',n); e.style.cssText=`background:var(--k-${c});border-color:var(--kl-${c})`; return e; } return el('span','',p); }); }
 const AGG={sum:'Suma',avg:'Promedia',count:'Cuenta'}, BIN={add:'Suma',sub:'Resta',mul:'Multiplica',div:'Divide',mean:'Promedia'}, ENTRE={add:'más',sub:'menos',mul:'por',div:'entre',mean:'y'};
-const nomFila=(t,r)=>r==='foot'?'pie':String(row(t,r)?.cells[t.cols[0].id]?.v||'fila '+(t.rows.findIndex(x=>x.id===r)+1)), nomCas=(t,r,c)=>`${nomFila(t,r)} · ${col(t,c)?.name||'?'}`, nomCol=(t,c,aqui)=>(col(t,c)?.name||'una columna borrada')+(t&&t.id!==aqui?` de ${t.title}`:'');
-const nomOpe=(o,aqui)=>o.num!=null?NF.format(o.num):o.row?`«${nomCas(T(o.table),o.row,o.col)}»`:`el total de ${nomCol(T(o.table),o.col,aqui)}`;
+const nomFila=(t,r)=>r==='foot'?'pie':String(row(t,r)?.cells[t.cols[0].id]?.v||'fila '+(t.rows.findIndex(x=>x.id===r)+1)), nomCas=(t,r,c)=>`${nomFila(t,r)} · ${col(t,c)?.name||'?'}`, nomCol=(t,c,aqui)=>(col(t,c)?N(col(t,c).name):'una columna borrada')+(t&&t.id!==aqui?` de ${t.title}`:'');
+const nomOpe=(o,aqui)=>o.num!=null?NF.format(o.num):o.row?N(nomCas(T(o.table),o.row,o.col)):`el total de ${nomCol(T(o.table),o.col,aqui)}`;
 function frase(c,aqui){
-  if(c.src){ const t=T(c.src.table), w=c.where; return `${AGG[c.fn]} ${nomCol(t,c.src.col,aqui)}`+(w?`, solo donde ${col(t,w.col)?.name||'?'} es ${col(t,w.col)?.states?.find(s=>s.id===w.is)?.name||'?'}`:''); }
-  const n=o=>o.row||o.num!=null||o.table?nomOpe(o,aqui):col(T(aqui),o.col)?.name||'una columna borrada';
-  return `${BIN[c.fn]} ${n(c.a)} ${ENTRE[c.fn]} ${n(c.b)}`;
+  if(c.src){ const t=T(c.src.table), w=c.where; return `${AGG[c.fn]} ${FL} ${nomCol(t,c.src.col,aqui)}`+(w?` ${FL} solo donde ${N(col(t,w.col)?.name||'?')} es ${E(col(t,w.col)?.states?.find(s=>s.id===w.is))}`:''); }
+  const n=o=>o.row||o.num!=null||o.table?nomOpe(o,aqui):nomCol(T(aqui),o.col,aqui);
+  return `${BIN[c.fn]} ${FL} ${n(c.a)} ${ENTRE[c.fn]} ${n(c.b)}`;
 }
 /* Quién lee de esta columna o casilla (la otra punta de la conexión) */
 function usan(tid,cid,rid){
   const hit=(o,here)=>o&&o.num==null&&(o.table||here)===tid&&o.col===cid&&(!rid||!o.row||o.row===rid), out=[];
   for(const t of data.tables){
-    for(const c of t.cols) if(c.calc&&(hit(c.calc.a,t.id)||hit(c.calc.b,t.id))) out.push(t.id===tid?c.name:`${c.name} de ${t.title}`);
-    for(const r of [...t.rows,row(t,'foot')]) for(const [k,x] of Object.entries(r.cells)) if(x.calc&&(hit(x.calc.src)||hit(x.calc.a)||hit(x.calc.b))) out.push(`${t.id===tid?'':t.title+': '}${nomCas(t,r.id,k)}`);
+    for(const c of t.cols) if(c.calc&&(hit(c.calc.a,t.id)||hit(c.calc.b,t.id))) out.push(t.id===tid?N(c.name):`${N(c.name)} de ${t.title}`);
+    for(const r of [...t.rows,row(t,'foot')]) for(const [k,x] of Object.entries(r.cells)) if(x.calc&&(hit(x.calc.src)||hit(x.calc.a)||hit(x.calc.b))) out.push(N(nomCas(t,r.id,k))+(t.id===tid?'':` de ${t.title}`));
   }
   return out;
 }
@@ -296,10 +311,10 @@ function dibujaFichas(t){
 
 /* ================= Barra de acciones: depende de lo que se toca ================= */
 function dock(){
-  const t=T(), P=$('frase'), A=$('acciones'), b=(txt,fn,cls='')=>{ const x=el('button','pill '+cls,txt); x.onclick=()=>fn(x); A.append(x); return x; }, di=(h,r)=>{ P.replaceChildren(el('b','',h),r?' · '+r:''); };
+  const t=T(), P=$('frase'), A=$('acciones'), b=(txt,fn,cls='')=>{ const x=el('button','pill '+cls,txt); x.onclick=()=>fn(x); A.append(x); return x; }, di=(h,r)=>{ P.replaceChildren(el('strong','',h),...rico(r||'')); };
   A.replaceChildren();
   if(asis?.pick){ di(asis.pick.q,'Puedes cambiar de tabla'); b('Cancelar',()=>{ asis=null; draw(); }); return; }
-  if(!sel){ di('Toca una casilla, una columna o una fila','y elige qué hacer'); b('+ Fila',()=>altaFila(t),'ac'); b('+ Columna',()=>nuevaCol(t)); return; }
+  if(!sel){ di('Toca una casilla, una columna o una fila','Aquí saldrá lo que puedes hacer con ella.'); b('+ Fila',()=>altaFila(t),'ac'); b('+ Columna',()=>nuevaCol(t)); return; }
   if(sel.t==='row'){
     const r=row(t,sel.row); if(!r){ sel=null; return dock(); } di(nomFila(t,r.id),r.done?'Hecha':r.due?'Con vencimiento':'Fila');
     b('Abrir ficha',()=>ficha(t,r.id),'ac'); b(r.done?'Quitar «hecha»':'Marcar hecha',()=>change(()=>{ r.done=!r.done; })); b(r.due?'Cambiar vencimiento':'Vencimiento',()=>vence(r));
@@ -307,7 +322,7 @@ function dock(){
   }
   const c=col(t,sel.col); if(!c){ sel=null; return dock(); }
   if(sel.t==='col'){
-    const u=usan(t.id,c.id); di('Columna '+c.name,c.calc?frase(c.calc,t.id):KIND[c.kind]+(u.length?`. La usan: ${u.slice(0,3).join(', ')}${u.length>3?` y ${u.length-3} más`:''}`:''));
+    const u=usan(t.id,c.id); di('Columna '+c.name,c.calc?`En cada fila ${FL} `+frase(c.calc,t.id):KIND[c.kind]+(u.length?`. La usan: ${u.slice(0,3).join(', ')}${u.length>3?` y ${u.length-3} más`:''}`:''));
     const nums=t.rows.map(r=>r.cells[c.id]?.v).filter(v=>v!=null&&v!==''); if(c.kind==='text'&&nums.length>1&&nums.every(v=>leer(v).n!=null)) b('Parecen números: cambiar a Número',()=>tipo(t,c,'num'),'chip');
     if(isNum(c.kind)) b('Calcular',()=>abreAsis({t:'col',col:c.id}),'ac'); if(c.calc) b('Quitar cálculo',()=>change(()=>{ for(const r of t.rows){ const x=valor(t,r.id,c.id); r.cells[c.id]=x.n!=null?{v:Math.round(x.n*(c.kind==='money'?100:1e6))/(c.kind==='money'?1:1e6),updated:Date.now()}:{}; } delete c.calc; }));
     if(c.kind==='state') b('Filtrar',x=>openMenu(c.states.map(s=>[s.name,()=>change(()=>{ t.filter={col:c.id,is:s.id}; })]),x,app),'ac'); else b('Contar',()=>abreAsis({t:'col',col:c.id},'agg:count'));
@@ -315,7 +330,7 @@ function dock(){
     b('Mover ←',()=>mueve(t,c,-1)); b('Mover →',()=>mueve(t,c,1)); b('Borrar',()=>{ if(t.cols.length<2) return toast('La tabla necesita al menos una columna.'); const n=u.length; change(()=>{ t.cols=t.cols.filter(x=>x!==c); delete t.foot[c.id]; for(const r of t.rows) delete r.cells[c.id]; if(t.filter?.col===c.id) t.filter=null; sel=null; }); toast(n?`Columna borrada. ${n===1?'Una conexión queda rota':n+' conexiones quedan rotas'}.`:'Columna borrada.',()=>step(undo,redo)); }); return;
   }
   const r=row(t,sel.row), x=r?.cells[c.id]||{}, k=x.calc||(sel.row!=='foot'&&c.calc), v=valor(t,sel.row,c.id), m=meta(t,sel.row,c.id); if(!r){ sel=null; return dock(); }
-  const u=usan(t.id,c.id,sel.row).filter(s=>s!==nomCas(t,sel.row,c.id));
+  const u=usan(t.id,c.id,sel.row).filter(s=>s!==N(nomCas(t,sel.row,c.id)));
   di(nomCas(t,sel.row,c.id),[v.err&&ERR[v.err]?ERR[v.err][1]:'',k?frase(k,t.id):x.op?`${x.op} = ${texto(t,r.id,c).t}`:'',v.fuera?`${v.fuera===1?'1 casilla no se pudo contar':v.fuera+' casillas no se pudieron contar'}`:'',m?(m.ok?`Completado: llegó a ${plata(m.m,m.k)}`:`Meta: ${plata(m.m,m.k)} (${Math.floor(m.p*100)} %)`):'',!k&&u.length?'La usa '+u[0]+(u.length>1?` y ${u.length-1} más`:''):''].filter(Boolean).join('. ')||(sel.row==='foot'?'Aquí puedes poner un total':KIND[c.kind]));
   if(x.calc){ b('Cambiar cálculo',()=>{ const k=x.calc; asis={para:{...sel},home:t.id,p:k.src?{fn:'agg:'+k.fn,src:k.src,where:k.where||0}:{fn:'bin:'+k.fn,a:k.a,b:k.b}}; asis.p.dest={table:t.id,row:sel.row,col:sel.col}; if(v.err==='rota') asis.p={}; pasoAsis(); },'ac'); b('Quitar cálculo',()=>change(()=>{ r.cells[c.id]={updated:Date.now()}; })); }
   else if(k) b('Ver la columna',()=>toca({t:'col',col:c.id}),'ac');
@@ -362,7 +377,7 @@ function edita(first){
   i.value=first??crudo(x,c); td.append(i); edit={i,t,r,c}; i.focus(); first!=null?i.setSelectionRange(9,9):i.select(); td.scrollIntoView({block:'nearest',inline:'nearest'});
   i.onblur=()=>setTimeout(()=>{ if(edit?.i===i&&document.activeElement!==i) cierra(true); });
   i.onkeydown=e=>{ e.stopPropagation(); if(e.isComposing) return; if(e.key==='Escape'){ cierra(false); } else if(e.key==='Enter'){ e.preventDefault(); if(cierra(true)) anda(0,e.shiftKey?-1:1); } else if(e.key==='Tab'){ e.preventDefault(); if(cierra(true)) anda(e.shiftKey?-1:1,0); } };
-  if(isNum(c.kind)){ teclas(i,$('acciones')); $('frase').replaceChildren(el('b','',nomCas(t,r.id,c.id)),' · Escribe un número o una operación, como 1+2'); }
+  if(isNum(c.kind)){ teclas(i,$('acciones')); $('frase').replaceChildren(el('strong','',nomCas(t,r.id,c.id)),'Escribe un número o una operación, como 1+2'); }
 }
 function teclas(i,A){ A.replaceChildren(); for(const k of ['+','−','×','÷','(',')']){ const b=el('button','pill key',k); b.setAttribute('aria-label',{'+':'más','−':'menos','×':'por','÷':'entre','(':'abrir paréntesis',')':'cerrar paréntesis'}[k]); b.onpointerdown=e=>e.preventDefault(); b.onclick=()=>{ i.focus(); i.setRangeText(k,i.selectionStart,i.selectionEnd,'end'); }; A.append(b); } }
 const crudo=(x,c)=>x.op||(x.v==null?'':typeof x.v==='number'&&isNum(c.kind)?String(c.kind==='money'?x.v/100:x.v).replace('.',','):String(x.v));
@@ -383,13 +398,13 @@ function anda(dx,dy){
 /* ================= Hojas ================= */
 let capa=null, antes=null, alCerrar=null;
 function hoja(tit,fn,fin){
-  const h=$('hoja'), v=$('velo'), hd=el('header'), x=el('button','icon-btn'); closeMenu(); x.innerHTML='<svg viewBox="0 0 20 20"><path d="M5.500 5.500l9 9M14.500 5.500l-9 9"/></svg>'; x.setAttribute('aria-label','Cerrar'); x.onclick=()=>cierraHoja(); hd.append(el('h2','',tit),x); h.replaceChildren(hd); h.setAttribute('aria-label',tit);
+  const h=$('hoja'), v=$('velo'), hd=el('header'), x=el('button','icon-btn'); closeMenu(); x.innerHTML='<svg viewBox="0 0 20 20"><path d="M5.500 5.500l9 9M14.500 5.500l-9 9"/></svg>'; x.setAttribute('aria-label','Cerrar'); x.onclick=()=>cierraHoja(); const h2=el('h2',/[\x01]/.test(tit)?'':'t'); h2.append(...rico(tit)); hd.append(h2,x); h.replaceChildren(hd); h.setAttribute('aria-label',liso(tit));
   if(!v.classList.contains('show')) antes=document.activeElement; alCerrar=fin||null; v.classList.add('show'); capa?.destroy(); capa=closeLayer(()=>{ capa=null; cierraHoja(); }); fn(h,cierraHoja); if(!h.contains(document.activeElement)) x.focus({preventScroll:true});
 }
 function cierraHoja(silent){ const v=$('velo'); if(!v.classList.contains('show')) return; v.classList.remove('show'); capa?.destroy(); capa=null; const f=alCerrar; alCerrar=null; if(!silent) f?.(); document.activeElement?.blur?.(); antes?.isConnected&&antes.focus({preventScroll:true}); }
 $('velo').addEventListener('click',e=>{ if(e.target===$('velo')) cierraHoja(); });
 function campo(l,v){ const d=el('div','campo'), a=el('label','',l), i=el('input'); i.id='c'+uid(); a.htmlFor=i.id; i.value=v; i.autocomplete='off'; d.append(a,i); d.in=i; return d; }
-function opcion(t,s,fn){ const b=el('button','o',t); if(s) b.append(el('small','',s)); b.onclick=fn; return b; }
+function opcion(t,s,fn){ const b=el('button','o'), a=el('span'); a.append(...rico(t)); b.append(a); if(s) b.append(el('small','',s)); b.onclick=fn; return b; }
 function pide(tit,l,v,fn,vacio){ hoja(tit,(h,cierra)=>{ const c=campo(l,v), p=el('div','pie'), ok=el('button','ok','Listo'); if(vacio&&v){ const q=el('button','','Quitar'); q.onclick=()=>{ cierra(); fn(''); }; p.append(q); } if(vacio) c.in.inputMode='decimal';
   const go=()=>{ const s=c.in.value.trim(); if(!s) return; cierra(); fn(s.slice(0,80)); }; ok.onclick=go; c.in.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter') go(); if(e.key==='Escape') cierra(); }; p.append(ok); h.append(c,p); c.in.focus(); c.in.select(); }); }
 /* Ficha: una fila entera, cómoda con el pulgar */
@@ -398,7 +413,7 @@ function ficha(t,id,nuevaFila){
   const guardaTodo=()=>{ let ok=true; for(const [c,i] of ins) if(!guarda(t,row(t,id),c,i.value)){ ok=false; i.focus(); } return ok; };
   const pintaF=()=>hoja(nuevaFila?'Fila nueva':nomFila(t,id),(h,cierra)=>{ ins.length=0; const r=row(t,id), L=el('div','lista'), ops=el('div','pie'); ops.style.padding='0 10px'; ops.hidden=true;
     for(const c of t.cols){ const x=r.cells[c.id]||{};
-      if(c.calc||x.calc){ const d=el('div','campo'); d.append(el('span','l',c.name),el('div','fijo',texto(t,id,c).t||'Aún sin datos'),el('span','l',frase(x.calc||c.calc,t.id))); L.append(d); continue; }
+      if(c.calc||x.calc){ const d=el('div','campo'); d.append(el('span','l',c.name),el('div','fijo',texto(t,id,c).t||'Aún sin datos'),(()=>{ const q=el('span','l'); q.append(...rico(frase(x.calc||c.calc,t.id))); return q; })()); L.append(d); continue; }
       if(c.kind==='state'){ const d=el('div','campo'), g=el('div','op2'); d.append(el('span','l',c.name),g); for(const s of c.states){ const b=el('button','',s.name); b.style.cssText=`background:var(--k-${s.c});border-color:var(--kl-${s.c})`; b.setAttribute('aria-pressed',x.v===s.id); b.onclick=()=>{ if(guardaTodo()){ const y=L.scrollTop; pon(t,row(t,id),c,x.v===s.id?null:s.id); pintaF(); $('hoja').querySelector('.lista').scrollTop=y; } }; g.append(b); } if(!c.states.length) g.append(el('span','l','Añade estados tocando una casilla de esta columna.')); L.append(d); continue; }
       if(c.kind==='date'){ const d=el('div','campo'), g=el('div','op2'), b=el('button','',typeof x.v==='number'?new Date(x.v).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'}):'Elegir día'); b.onclick=()=>{ if(!guardaTodo()) return; const o={due:typeof x.v==='number'?x.v:null}; fecha.open(o,()=>{ const y=L.scrollTop; pon(t,row(t,id),c,o.due); pintaF(); $('hoja').querySelector('.lista').scrollTop=y; }); }; g.append(b); d.append(el('span','l',c.name),g); L.append(d); continue; }
       const d=campo(c.name,crudo(x,c)); if(isNum(c.kind)){ d.in.inputMode='decimal'; d.in.placeholder='Un número, o 1+2'; const k=el('div','op2'); k.hidden=true; d.append(k); d.in.onfocus=()=>{ teclas(d.in,k); k.hidden=false; d.scrollIntoView({block:'nearest'}); }; d.in.onblur=()=>{ k.hidden=true; }; }
@@ -413,19 +428,19 @@ function ficha(t,id,nuevaFila){
 let asis=null;
 function abreAsis(para,fn){ asis={para,p:fn?{fn}:{},home:data.tab}; pasoAsis(); }
 function elige(q,fn){ cierraHoja(true); asis.pick={q,fn}; sel=null; if(V.vista==='fichas'){ V.vista='tabla'; } draw(); }
-function grupoCols(ok,pick){ const out=[]; for(const t of [T(asis.home),...data.tables.filter(x=>x.id!==asis.home)]) for(const c of t.cols) if(ok(c)) out.push({g:t.id===asis.home?'De esta tabla':'De '+t.title,t:c.name,s:KIND[c.kind],v:{table:t.id,col:c.id},p:`${c.name}${t.id===asis.home?'':' de '+t.title}`}); return out; }
+function grupoCols(ok,pick){ const out=[]; for(const t of [T(asis.home),...data.tables.filter(x=>x.id!==asis.home)]) for(const c of t.cols) if(ok(c)) out.push({g:t.id===asis.home?'De esta tabla':'De '+t.title,t:N(c.name),s:KIND[c.kind],v:{table:t.id,col:c.id},p:`${N(c.name)}${t.id===asis.home?'':' de '+t.title}`}); return out; }
 function operandos(k){ return [{g:'Una casilla',t:'Tocarla en la tabla…',act:()=>elige('Toca la casilla que quieres usar',(tb,r,c)=>{ asis.p[k]={table:tb,row:r,col:c}; pasoAsis(); })},{g:'Un número fijo',t:'Escribirlo…',act:()=>pideNum(k)},...grupoCols(c=>isNum(c.kind)).map(o=>({...o,g:'El total de una columna'+(o.g==='De esta tabla'?'':' '+o.g.toLowerCase().replace('de ','de ')),p:'el total de '+o.p}))]; }
 function pideNum(k){ cierraHoja(true); pide('Un número fijo','Número','',s=>{ const n=leer(s).n; if(n==null) toast('Eso no es un número.'); else asis.p[k]={num:n}; pasoAsis(); }); alCerrar=()=>setTimeout(()=>{ if(asis&&!asis.p[k]&&!$('velo').classList.contains('show')) asis=null; }); }
 /* Lista de pasos según lo elegido hasta ahora; el primero sin respuesta es el que se pregunta */
 function pasos(){
   const {para,p,home}=asis, t=T(home), c=col(t,para.col), out=[], agg=p.fn?.startsWith('agg:'), fn=p.fn?.split(':')[1];
-  const donde=(tb)=>{ const o=[{t:'Todas las filas',v:0,p:'en todas las filas'}]; for(const k of tb.cols) if(k.kind==='state') for(const s of k.states) o.push({g:'Solo donde '+k.name+' es…',t:s.name,v:{col:k.id,is:s.id},p:`solo donde ${k.name} es ${s.name}`}); return o; };
+  const donde=(tb)=>{ const o=[{t:'Todas las filas',v:0,p:'en todas las filas'}]; for(const k of tb.cols) if(k.kind==='state') for(const s of k.states) o.push({g:`Solo donde ${N(k.name)} es…`,t:E(s),v:{col:k.id,is:s.id},p:`solo donde ${N(k.name)} es ${E(s)}`}); return o; };
   const A=[['sum','Suma','Todo junto'],['avg','Promedia','El valor medio'],['count','Cuenta','Cuántas hay']], B=[['mul','Multiplica','Cantidad por precio'],['add','Suma','Una más otra'],['sub','Resta','Una menos otra'],['div','Divide','Una entre otra'],['mean','Promedia','La media de las dos']];
   if(para.t==='col'){
-    out.push({k:'fn',q:'¿Qué quieres hacer con '+c.name+'?',o:[...A.map(([v,t,s])=>({g:'Un solo resultado de toda la columna',t,s,v:'agg:'+v,p:`${t} ${c.name}`})),...B.map(([v,t,s])=>({g:'Un resultado en cada fila',t,s,v:'row:'+v,p:`${t} ${c.name}`}))]});
+    out.push({k:'fn',q:'¿Qué quieres hacer?',o:[...A.map(([v,t,s])=>({g:'Un solo resultado de toda la columna',t,s,v:'agg:'+v,p:`${t} ${FL} ${N(c.name)}`})),...B.map(([v,t,s])=>({g:'Un resultado en cada fila',t,s,v:'row:'+v,p:`${t} ${FL} ${N(c.name)}`}))]});
     if(!p.fn) return out;
     if(agg){ out.push({k:'where',q:'¿Qué filas cuentan?',o:donde(t)},{k:'dest',q:'¿Dónde pongo el resultado?',o:[{t:'Al pie de la columna',v:{table:home,row:'foot',col:c.id},p:'al pie'},{t:'En otra casilla…',s:'La tocas en la tabla',act:()=>elige('Toca la casilla donde va el resultado',destino)}]}); }
-    else out.push({k:'b',q:`¿${ENTRE[fn][0].toUpperCase()+ENTRE[fn].slice(1)} qué?`,pre:ENTRE[fn],o:[...t.cols.filter(x=>isNum(x.kind)&&x!==c).map(x=>({g:'Otra columna de la misma fila',t:x.name,s:KIND[x.kind],v:{col:x.id},p:x.name})),{g:'Un número fijo',t:'Escribirlo…',act:()=>pideNum('b')}]},{k:'dest',q:'¿Dónde pongo los resultados?',o:[{t:'En una columna nueva',s:'Al lado de '+c.name,v:'nueva',p:'en una columna nueva'},...t.cols.filter(x=>isNum(x.kind)&&x!==c&&x.id!==p.b?.col&&!x.calc&&t.rows.every(r=>r.cells[x.id]?.v==null&&!r.cells[x.id]?.calc)).map(x=>({g:'Una columna vacía',t:x.name,v:x.id,p:'en '+x.name}))]});
+    else out.push({k:'b',q:`¿${ENTRE[fn][0].toUpperCase()+ENTRE[fn].slice(1)} qué?`,pre:ENTRE[fn],o:[...t.cols.filter(x=>isNum(x.kind)&&x!==c).map(x=>({g:'Otra columna de la misma fila',t:N(x.name),s:KIND[x.kind],v:{col:x.id},p:N(x.name)})),{g:'Un número fijo',t:'Escribirlo…',act:()=>pideNum('b')}]},{k:'dest',q:'¿Dónde pongo los resultados?',o:[{t:'En una columna nueva',s:'Junto a '+c.name,v:'nueva',p:'en una columna nueva'},...t.cols.filter(x=>isNum(x.kind)&&x!==c&&x.id!==p.b?.col&&!x.calc&&t.rows.every(r=>r.cells[x.id]?.v==null&&!r.cells[x.id]?.calc)).map(x=>({g:'Una columna vacía',t:N(x.name),v:x.id,p:'en '+N(x.name)}))]});
     return out;
   }
   out.push({k:'fn',q:'¿Qué hace esta casilla?',o:[...A.map(([v,t,s])=>({g:'Con una columna',t,s,v:'agg:'+v})),...[['add','Suma'],['sub','Resta'],['mul','Multiplica'],['div','Divide'],['mean','Promedia']].map(([v,t])=>({g:'Con dos valores',t,s:{add:'Uno más otro',sub:'Uno menos otro',mul:'Uno por otro',div:'Uno entre otro',mean:'La media de los dos'}[v],v:'bin:'+v}))]});
@@ -443,11 +458,11 @@ function resultado(){
 function pasoAsis(){
   if(data.tab!==asis.home){ data.tab=asis.home; } sel={...asis.para}; draw();
   const ps=pasos(), i=ps.findIndex(s=>asis.p[s.k]===undefined), fin=i<0;
-  hoja(asis.para.t==='col'?'Calcular con '+col(T(),asis.para.col).name:'Calcular en '+nomCas(T(),asis.para.row,asis.para.col),h=>{
-    const F=el('div','frase'); ps.slice(0,fin?ps.length:i+1).forEach((s,j)=>{ if(s.pre) F.append(s.pre); const v=asis.p[s.k]; if(v===undefined){ F.append(el('i','','?')); return; }
-      const o=s.o.find(o=>o.v!==undefined&&JSON.stringify(o.v)===JSON.stringify(v)), b=el('button','',o?.p||o?.t||(s.k==='dest'?`en «${nomCas(T(v.table),v.row,v.col)}»`:nomOpe(v,asis.home))); b.title='Cambiar'; b.onclick=()=>{ for(const q of ps.slice(j)) delete asis.p[q.k]; if(s.k==='fn') asis.p={}; pasoAsis(); }; F.append(b); });
+  hoja(asis.para.t==='col'?'Con la columna '+N(col(T(),asis.para.col).name):'En la casilla '+N(nomCas(T(),asis.para.row,asis.para.col)),h=>{
+    const F=el('div','frase'); ps.slice(0,fin?ps.length:i+1).forEach((s,j)=>{ const v=asis.p[s.k]; if(s.pre) F.append(` ${s.pre} `); if(v===undefined){ if(j){ if(!s.pre) F.append(flecha()); F.append(el('i','','?')); } return; } if(j) F.append(' ');
+      const o=s.o.find(o=>o.v!==undefined&&JSON.stringify(o.v)===JSON.stringify(v)), b=el('button'); if(j&&!s.pre) b.append(flecha()); b.append(...rico(o?.p||o?.t||(s.k==='dest'?`en ${N(nomCas(T(v.table),v.row,v.col))}`:nomOpe(v,asis.home)))); b.title='Cambiar'; b.onclick=()=>{ for(const q of ps.slice(j)) delete asis.p[q.k]; if(s.k==='fn') asis.p={}; pasoAsis(); }; F.append(b); });
     h.append(F);
-    if(!fin){ const L=el('div','lista'); let g=null; L.append(el('h3','',ps[i].q)); for(const o of ps[i].o){ if(o.g&&o.g!==g) L.append(el('h3','',g=o.g)); L.append(opcion(o.t,o.s,o.act||(()=>{ asis.p[ps[i].k]=o.v; buzz(4); pasoAsis(); }))); } if(ps[i].o.length===0) L.append(el('p','empty','No hay columnas de números todavía.')); L.querySelector('h3').style.cssText='color:var(--ink);font-size:15px'; h.append(L); return; }
+    if(!fin){ const L=el('div','lista'); let g=null; L.append(el('h3','q',ps[i].q)); for(const o of ps[i].o){ if(o.g&&o.g!==g){ const t3=el('h3'); t3.append(...rico(g=o.g)); L.append(t3); } L.append(opcion(o.t,o.s,o.act||(()=>{ asis.p[ps[i].k]=o.v; buzz(4); pasoAsis(); }))); } if(ps[i].o.length===0) L.append(el('p','empty','No hay columnas de números todavía.')); h.append(L); return; }
     const R=resultado(), d=asis.p.dest, box=el('div','da'), p=el('div','pie'), ok=el('button','ok','Listo'), no=el('button','','Cancelar'); let mal='';
     if(R.col){ const t=T(), r=t.rows.find(r=>dos(R.calc.fn,ope({col:R.calc.a.col,table:t.id,row:r.id},new Set()),ope(R.calc.b.num!=null?R.calc.b:{...R.calc.b,table:t.id,row:r.id},new Set())).n!=null); const x=r&&dos(R.calc.fn,ope({col:R.calc.a.col,table:t.id,row:r.id},new Set()),ope(R.calc.b.num!=null?R.calc.b:{...R.calc.b,table:t.id,row:r.id},new Set())); box.append(el('small','',r?'Por ejemplo, en '+nomFila(t,r.id):'Aún no hay filas con datos'),el('b','',x?plata(x.n,x.kind):'—')); }
     else{ const x=calcula(R.calc,new Set([`${d.table}/${d.row}/${d.col}`])); if(x.err==='circulo') mal=ERR.circulo[1]; const ya=row(T(d.table),d.row)?.cells[d.col]; box.append(el('small','',mal?'Así no se puede':'Ahora mismo da'),el('b','',mal||(x.err?ERR[x.err]?.[0]||'—':x.n!=null?plata(x.n,x.kind):'Aún sin datos'))); if(x.err&&!mal) box.append(el('small','',ERR[x.err]?.[1]||'')); if(!mal) box.append(el('small','',ya?.v!=null&&ya.v!==''?'Sustituye lo que hay en esa casilla.':'Se actualiza solo cuando cambien los datos.')); }
