@@ -82,7 +82,7 @@ tests/                  *.cjs (Playwright + Chromium, sin red)
 - **Fase 2** (núcleo y contrato): los seis pasos están hechos en el código; falta la comprobación en dispositivos reales.
 - **Fase 3** (adjuntos): hecha en el código. Las imágenes van en documentos propios de Firestore (no en Storage, por decisión del usuario); ver la sección 10 del contrato. Falta probarla con Firebase real.
 - **Fase 4** (Home): cáscara con rutas `#/…`, vistas Hoy, Agenda y Calendario, búsqueda global, vínculos visibles, papelera y avisos comunes, un solo `sw.js`, prueba como PWA y sin conexión.
-- **Fase 5** (Matrix): **antes de programar, un prototipo de interfaz** en un solo archivo, con datos de mentira y la misma forma que el contrato. Resuelve: tipo de columna, alta de filas en móvil, tabla grande en teléfono, totales, filtro.
+- **Fase 5** (Matrix): **antes de programar, un prototipo de interfaz** en un solo archivo, con datos de mentira y la misma forma que el contrato. Resuelve: tipo de columna, alta de filas en móvil, tabla grande en teléfono, totales, filtro. **El prototipo está en `prototipo-matrix.html`** (desechable: usa `ui/`, no toca la nube ni las notas). Trae variantes para decidir el filtro, la vista en móvil y el alta de filas.
 - *(La antigua Fase 6, Reminder, desaparece: queda dentro de la Fase 4.)*
 
 **Pendientes sueltos de Stylus:** tachado, enlaces y color de texto (sin confirmar cuáles); «detallitos de calidad de vida» que el usuario mencionó y nunca enumeró; descargar dependencias de terceros (Firebase, diccionarios, fuentes); zoom de tableros grandes (usar `transform: scale`); fechas de Stylus marcadas como «hecho» en notas.
