@@ -86,7 +86,7 @@ function dpDraw(){
   dpGrid.replaceChildren(frag);
 }
 function openDue(o,done){
-  closeNmenu(); const b=o.due?new Date(o.due):new Date(), p=x=>String(x).padStart(2,'0');
+  closeNmenu(); const b=o.due?new Date(o.due):new Date();
   dp={o,done,m:new Date(b.getFullYear(),b.getMonth(),1),s:o.due?b:null}; dp.t=o.due&&o.dueT?b.getHours()*60+b.getMinutes():null; dpTDraw();
   dpDraw(); dpOpen=true; dpEl.classList.add('show'); dpLayer?.destroy(); dpLayer=closeLayer(dpClose);
 }

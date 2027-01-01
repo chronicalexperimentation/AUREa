@@ -55,3 +55,16 @@ export function cleanGone(g){
   const ks=Object.keys(out); if(ks.length>GONE_MAX) for(const k of ks.sort((x,y)=>out[x]-out[y]).slice(0,ks.length-GONE_MAX)) delete out[k];
   return out;
 }
+
+/* Vínculos a otros objetos: {to, updated, deleted|null}. Uno por destino; los borrados caducan como las lápidas */
+export const LINKS_MAX=200;
+export function cleanLinks(a){
+  const out=new Map(), lim=Date.now()-GONE_TTL, at=l=>Math.max(l.updated,l.deleted||0);
+  for(const l of (Array.isArray(a)?a:[]).slice(0,LINKS_MAX*3)){
+    if(!l || typeof l.to!=='string' || !l.to) continue;
+    const k={to:l.to.slice(0,90), updated:Number.isFinite(l.updated)?l.updated:0, deleted:Number.isFinite(l.deleted)&&l.deleted>0?l.deleted:null};
+    if(k.deleted && k.deleted<=lim) continue;
+    const o=out.get(k.to); if(!o || at(k)>at(o)) out.set(k.to,k);
+  }
+  return [...out.values()].slice(0,LINKS_MAX);
+}

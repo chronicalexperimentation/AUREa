@@ -9,14 +9,12 @@ import { buzz } from '../../ui/haptics.js';
 import { loadVersions } from '../../core/versions.js';
 import { st, saveSt, applyTheme } from '../../ui/theme.js';
 import { IDB, withTimeout, okData, stampData, isQuota } from '../../core/storage.js';
-import { clean, cleanCards, cleanGone, COLORS, SHAPES, uid } from '../../core/sanitize.js';
-import { mergeBoardCards, goneEq } from '../../core/merge.js';
+import { clean, cleanGone, uid } from '../../core/sanitize.js';
+import { mergeBoardCards } from '../../core/merge.js';
 import { S } from '../../core/state.js';
-import { createSpeller } from './speller.js';
 import { createBackup, mdOf } from './backup.js';
 import { createPanel } from './panel.js';
 import { el, fold, plain } from './text.js';
-import { ICON_TRASH, ICON_DOTS } from './icons.js';
 import { createDue } from './due.js';
 
 (async () => {
@@ -479,7 +477,7 @@ $('findClose').addEventListener('click',closeFind);
 /* ================= Tableros (ver board.js) ================= */
 const board = createBoard({ $, app, editor, editorScreen, calm, EASE, cardSig, CARD_KEYS, persist, closeNmenu, outsideMenu, setReading, show, showMenu, openNote, focusEnd:hub.focusEnd, closeLayer, placeCaret:(...a)=>hub.placeCaret(...a), rest:(...a)=>hub.rest(...a), touch, closeFind, hideTool:(...a)=>hub.hideTool(...a), hideCaret:(...a)=>hub.hideCaret(...a), fileToURL:(...a)=>hub.fileToURL(...a), saveSoon,
   reading:()=>reading, canStore:()=>canStore, lastWrite:()=>lastWrite, get due(){ return due; }, get pnl(){ return pnl; } });
-const { bRecord, syncBoardFocus, boardScreen, boardBack, openBoard, imgFileOf, coarse, boardOf, bCanvas, cardOf, select, openCardMenu, popMenu, addCard, addImgCard, imgErr, bStep, delCards, setReframe, backToBoard, endGest, cardEl, makeCard, paintCard, sizeCanvas, moveMag, bSnap, ICON_BOARD, newBoard, refreshBoardCards, selCount, selList, zoom, getReframe } = board;
+const { bRecord, syncBoardFocus, boardScreen, boardBack, openBoard, imgFileOf, coarse, boardOf, bCanvas, cardOf, select, openCardMenu, popMenu, addCard, addImgCard, imgErr, bStep, delCards, setReframe, backToBoard, cardEl, ICON_BOARD, newBoard, refreshBoardCards, selCount, selList, zoom, getReframe } = board;
 /* ---------- Atajos, sangría, enlaces, contador, duplicar y nota de hoy ---------- */
 const MD=new Map([['#','h'],['-','bullet'],['*','bullet'],['1.','number'],['[]','check'],['>','quote']]);
 function indentLines(dir){

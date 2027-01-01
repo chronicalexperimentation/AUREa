@@ -1,7 +1,6 @@
 /* Parte del editor de Stylus, sacada de main.js. Lo que se comparte con otros archivos va por `hub`. */
 import { toast } from '../../ui/toast.js';
 import { buzz } from '../../ui/haptics.js';
-import { st } from '../../ui/theme.js';
 import { S } from '../../core/state.js';
 import { el } from './text.js';
 import { ICON_TRASH } from './icons.js';

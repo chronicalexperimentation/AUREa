@@ -1,7 +1,6 @@
 /* Parte del editor de Stylus, sacada de main.js. Lo que se comparte con otros archivos va por `hub`. */
 import { clean } from '../../core/sanitize.js';
 import { S } from '../../core/state.js';
-import { el } from './text.js';
 
 export function createEditor(hub){
 const link=(k,get,set)=>Object.defineProperty(hub,k,{get,set});
