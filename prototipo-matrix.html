@@ -54,6 +54,17 @@ td .due{margin-left:8px;vertical-align:middle}
 td input{position:absolute;inset:0;width:100%;height:100%;padding:0 12px;background:var(--surface);font:inherit;font-size:16px;z-index:5;box-shadow:inset 0 0 0 2px var(--accent);user-select:text;-webkit-user-select:text}
 .n input{text-align:right}
 .mas{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px;color:var(--accent);font-weight:600;position:sticky;left:0}
+/* grupos */
+tr.gr td{position:relative;height:42px;background:var(--surface);color:var(--muted);font-size:14px;cursor:pointer}tr.gr .fx,tr.gr .ix{position:sticky}tr.gr .n{color:var(--ink);font-weight:600}
+tr.gr .fx{max-width:none}tr.gr .fx>span{display:flex;align-items:center;gap:8px}tr.gr .fx .nom{margin-left:6px;font-variant-numeric:tabular-nums}tr.gr small{font-size:12.5px;color:var(--muted)}
+.fichas h3{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:10px 4px 0;font:400 14px/1.4 var(--sans);color:var(--muted)}.fichas h3 b{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums}
+.ord{color:var(--accent);margin-left:5px}
+.vista{display:inline-flex;align-items:center;flex:none;height:38px;border-radius:13px;background:var(--accent-soft);color:var(--muted);font-size:14px;white-space:nowrap}
+.vista button{height:100%;padding:0 4px 0 14px}.vista button+button{width:36px;padding:0;color:var(--muted)}
+/* condiciones */
+.cond{display:flex;align-items:center;margin:0 2px;border-radius:14px;border:1px solid var(--line)}.cond>button:first-child{flex:1;min-width:0;min-height:50px;padding:8px 4px 8px 14px;text-align:left;color:var(--muted);font-size:15.5px}
+.une{margin:6px 16px;font-size:14px;color:var(--muted)}
+.mini{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:15px}.mini span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
 /* fichas */
 .fichas{padding:12px 16px;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .ficha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);text-align:left;width:100%}
@@ -143,29 +154,32 @@ const dia=n=>{ const d=new Date(); return new Date(d.getFullYear(),d.getMonth(),
 /* ================= Datos de ejemplo ================= */
 const CATS=[['comida','Comida','salvia'],['casa','Casa','cielo'],['transporte','Transporte','arena'],['ocio','Ocio','lavanda']].map(([id,name,c])=>({id,name,c}));
 function ejemplo(){
-  const G=[['Mercado de la semana','comida',-6,1,186400,'si'],['Arriendo','casa',-5,1,1450000,'no',{due:dia(2)}],['Café en grano','comida',-5,2,32500,'si'],['Buses','transporte',-4,14,3200,'si'],['Internet','casa',-4,1,89900,'si'],['Cine','ocio',-3,2,18500,'si'],['Gasolina','transporte',-3,1,{v:8500000,op:'60000+25000'},'si'],['Luz','casa',-2,1,94300,'no',{due:dia(5)}],['Panadería','comida',-1,6,4800,'si'],['Libro','ocio',-1,1,54000,'si'],['Taller de la bici','transporte',0,1,null,'no']];
+  const G=[['Arriendo de diciembre','casa',-31,1,1450000,'si'],['Mercado grande','comida',-29,1,312000,'si'],['Gasolina','transporte',-27,1,78000,'si'],['Concierto','ocio',-24,2,120000,'si'],['Agua','casa',-22,1,61200,'si'],['Regalos de Navidad','ocio',-13,5,46000,'si'],['Cena de Navidad','comida',-9,1,228500,'si'],
+    ['Mercado de la semana','comida',-6,1,186400,'si'],['Arriendo de enero','casa',-5,1,1450000,'no',{due:dia(2)}],['Café en grano','comida',-5,2,32500,'si'],['Buses','transporte',-4,14,3200,'si'],['Internet','casa',-4,1,89900,'si'],['Cine','ocio',-3,2,18500,'si'],['Gasolina','transporte',-3,1,{v:8500000,op:'60000+25000'},'si'],['Luz','casa',-2,1,94300,'no',{due:dia(5)}],['Panadería','comida',0,6,4800,'si'],['Libro','ocio',0,1,54000,'si'],['Taller de la bici','transporte',0,1,null,'no']];
   const rows=(t,a)=>a.map(([cells,o])=>({id:uid(),type:'row',table:t,done:false,due:null,dueT:false,...o,cells}));
-  const S=f=>({calc:{fn:'sum',src:{table:'gastos',col:'total'},where:{col:'cat',is:f}}});
-  return { tab:'gastos', tables:[
+  return { ver:2, tab:'gastos', tables:[
     {id:'gastos',type:'table',title:'Gastos',filter:null,foot:{total:{calc:{fn:'sum',src:{table:'gastos',col:'total'},where:null}}},cols:[
       {id:'que',name:'Concepto',kind:'text'},{id:'cat',name:'Categoría',kind:'state',states:CATS},{id:'dia',name:'Fecha',kind:'date'},{id:'cant',name:'Cantidad',kind:'num'},{id:'precio',name:'Precio',kind:'money'},{id:'total',name:'Total',kind:'money',calc:{fn:'mul',a:{col:'cant'},b:{col:'precio'}}},{id:'pago',name:'Pago',kind:'state',states:[{id:'si',name:'Pagado',c:'menta'},{id:'no',name:'Pendiente',c:'rosa'}]}],
      rows:rows('gastos',G.map(([q,c,d,n,p,s,o])=>[{que:{v:q},cat:{v:c},dia:{v:dia(d)},cant:{v:n},precio:p===null?{}:typeof p==='object'?p:{v:p*100},pago:{v:s}},o]))},
-    {id:'resumen',type:'table',title:'Resumen',filter:null,foot:{gastado:{calc:{fn:'sum',src:{table:'resumen',col:'gastado'},where:null}},tope:{calc:{fn:'sum',src:{table:'resumen',col:'tope'},where:null}}},cols:[
-      {id:'cat',name:'Categoría',kind:'text'},{id:'gastado',name:'Gastado',kind:'money'},{id:'tope',name:'Tope',kind:'money'},{id:'queda',name:'Queda',kind:'money',calc:{fn:'sub',a:{col:'tope'},b:{col:'gastado'}}}],
-     rows:rows('resumen',[['Comida','comida',350000],['Casa','casa',1700000],['Transporte','transporte',160000],['Ocio','ocio',80000]].map(([n,c,t])=>[{cat:{v:n},gastado:S(c),tope:{v:t*100}}]))},
+    {id:'resumen',type:'table',title:'Por categoría',filter:null,resumen:{table:'gastos',by:'cat',where:null},foot:{gastado:{calc:{fn:'sum',src:{table:'resumen',col:'gastado'},where:null}},tope:{calc:{fn:'sum',src:{table:'resumen',col:'tope'},where:null}}},cols:[
+      {id:'cat',name:'Categoría',kind:'state',states:CATS,lock:true},{id:'gastado',name:'Gastado',kind:'money',res:{fn:'sum',col:'total'}},{id:'tope',name:'Tope',kind:'money'},{id:'queda',name:'Queda',kind:'money',calc:{fn:'sub',a:{col:'tope'},b:{col:'gastado'}}}],
+     rows:[['comida',900000],['casa',3200000],['transporte',200000],['ocio',500000]].map(([k,t])=>({id:'g-'+k,key:k,type:'row',table:'resumen',done:false,due:null,dueT:false,cells:{tope:{v:t*100}}}))},
     {id:'ahorro',type:'table',title:'Ahorro',filter:null,foot:{guardado:{calc:{fn:'sum',src:{table:'ahorro',col:'guardado'},where:null},goal:50000000}},cols:[{id:'mes',name:'Mes',kind:'text'},{id:'guardado',name:'Guardado',kind:'money'}],
      rows:rows('ahorro',[['Octubre',120000],['Noviembre',200000],['Diciembre',180000]].map(([m,v])=>[{mes:{v:m},guardado:{v:v*100}}]))}]};
 }
 const ESTRECHO=innerWidth<640;
 const V={filtro:'ocultar',vista:'tabla',alta:ESTRECHO?'ficha':'tabla',tema:'auto'};
-let data=null, sel=null, edit=null, query='', undo=[], redo=[];
+let data=null, sel=null, edit=null, query='', undo=[], redo=[], recien=null, viejo=false;
 try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s?.data?.tables?.length){ data=s.data; Object.assign(V,s.V); } }catch(e){}
 data||=ejemplo();
+/* Lo guardado con la versión anterior del prototipo: las condiciones tenían otra forma */
+if(data.ver!==2){ const w=x=>x&&x.col?{any:false,list:[{col:x.col,op:'is',v:x.is}]}:x; viejo=true; data.ver=2;
+  for(const t of data.tables){ t.filter=w(t.filter); for(const q of [t.foot,...t.rows.map(r=>r.cells)]) for(const x of Object.values(q)) if(x.calc?.where) x.calc.where=w(x.calc.where); } }
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify({data,V})); }catch(e){} };
 const T=(id=data.tab)=>data.tables.find(t=>t.id===id), col=(t,id)=>t?.cols.find(c=>c.id===id);
-const row=(t,id)=>id==='foot'?{id:'foot',cells:t.foot}:t?.rows.find(r=>r.id===id), isNum=k=>k==='num'||k==='money';
+const row=(t,id)=>id==='foot'?{id:'foot',cells:t.foot}:t?.rows.find(r=>r.id===id), isNum=k=>k==='num'||k==='money', fijo=c=>!!(c.calc||c.res||c.lock);
 /* Todo cambio pasa por aquí: así siempre se puede deshacer */
-function change(fn){ const was=JSON.stringify(data); fn(); undo.push(was); if(undo.length>80) undo.shift(); redo=[]; save(); draw(); }
+function change(fn){ const was=JSON.stringify(data); fn(); sincroniza(); undo.push(was); if(undo.length>80) undo.shift(); redo=[]; save(); draw(); }
 function step(a,b){ if(!a.length) return; b.push(JSON.stringify(data)); data=JSON.parse(a.pop()); sel=null; save(); draw(); }
 
 /* ================= Cálculo ================= */
@@ -186,11 +200,18 @@ function valor(t,rid,cid,seen=new Set()){
   const c=col(t,cid), r=row(t,rid), k=t?.id+'/'+rid+'/'+cid; if(!c||!r) return {err:'rota'};
   if(seen.has(k)) return {err:'circulo'}; seen=new Set(seen).add(k);
   const x=r.cells[cid]||{};
-  if(c.calc && rid!=='foot') return dos(c.calc.fn,ope({...c.calc.a,table:t.id,row:rid},seen),ope(c.calc.b.num!=null?c.calc.b:{...c.calc.b,table:t.id,row:rid},seen));
+  if(c.calc && rid!=='foot') return enFila(c.calc,t,rid,seen);
+  if(c.res && rid!=='foot') return calcula({fn:c.res.fn,src:{table:t.resumen.table,col:c.res.col},where:t.resumen.where,y:{col:t.resumen.by,op:'key',v:r.key}},seen);
   if(x.calc) return calcula(x.calc,seen);
   if(x.v==null||x.v==='') return {};
   if(!isNum(c.kind)) return {v:x.v};
   return typeof x.v==='number'?{n:c.kind==='money'?x.v/100:x.v,kind:c.kind}:{v:x.v,err:'texto'};
+}
+/* Un cálculo de columna, en una fila concreta */
+function enFila(k,t,rid,seen=new Set()){
+  const a=ope({...k.a,table:t.id,row:rid},seen);
+  if(k.fn==='pct'){ if(a.err||a.n==null) return a; const z=calcula({fn:'sum',src:{table:t.id,col:k.a.col},where:null},seen); return z.err?z:z.n?{n:a.n/z.n*100,kind:'pct'}:{err:'cero'}; }
+  return dos(k.fn,a,ope(k.b.num!=null?k.b:{...k.b,table:t.id,row:rid},seen));
 }
 const ope=(o,seen)=>o.num!=null?{n:o.num,kind:'num'}:o.row?valor(T(o.table),o.row,o.col,seen):calcula({fn:'sum',src:o,where:null},seen);
 function dos(fn,a,b){
@@ -201,24 +222,65 @@ function dos(fn,a,b){
 }
 function calcula(c,seen=new Set()){
   if(!c.src) return dos(c.fn,ope(c.a,seen),ope(c.b,seen));
-  const t=T(c.src.table), co=col(t,c.src.col); if(!co||(c.where&&!col(t,c.where.col))) return {err:'rota'};
-  let s=0, n=0, fuera=0, kind=co.kind;
+  const t=T(c.src.table), co=col(t,c.src.col); if(!co) return {err:'rota'};
+  let s=0, todo=0, n=0, fuera=0, kind=co.kind, m=null; const pct=c.fn==='pct';
   for(const r of t.rows){
-    if(c.where && r.cells[c.where.col]?.v!==c.where.is) continue;
+    let en=pasa(t,r,c.where,seen); if(en===true&&c.y) en=pasa(t,r,{list:[c.y]},seen); if(en.err) return en;
+    if(!en&&!pct) continue; if(c.fn==='rows'){ n++; continue; }
     const x=valor(t,r.id,co.id,seen); if(x.err==='circulo'||x.err==='rota') return x;
     if(c.fn==='count'){ if(x.n!=null||x.v!=null) n++; continue; }
-    if(x.err){ fuera++; continue; } if(x.n==null) continue; s+=Math.round(x.n*1e6); n++; if(x.kind) kind=x.kind;
+    if(x.err){ if(en) fuera++; continue; } if(x.n==null) continue; if(x.kind) kind=x.kind;
+    const v=Math.round(x.n*1e6); todo+=v; if(!en) continue; s+=v; n++; m=m==null?v:c.fn==='min'?Math.min(m,v):Math.max(m,v);
   }
-  if(c.fn==='count') return {n,kind:'num'};
+  if(c.fn==='count'||c.fn==='rows') return {n,kind:'num'};
   if(!n&&fuera) return {err:'operando'};   /* nada que sumar: mejor un guion que un cero falso */
+  if(pct) return todo?{n:s/todo*100,kind:'pct',fuera}:{err:'cero'};
+  if(c.fn==='max'||c.fn==='min') return n?{n:m/1e6,kind,fuera}:{fuera};
   if(c.fn==='avg') return n?{n:s/1e6/n,kind,fuera}:{fuera}; return {n:s/1e6,kind,fuera};
 }
-const NF=new Intl.NumberFormat('es-CO',{maximumFractionDigits:2}), DF=new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short'});
-const plata=(n,k)=>(n<0?'−':'')+(k==='money'?'$ ':'')+NF.format(Math.abs(n));
+
+/* ================= Condiciones: qué filas cuentan ================= */
+/* {any, list:[{col, op, v}]}; `by` en lugar de `v` compara con otra columna de la misma fila. Cada operación: [texto, qué valor pide] */
+const VACIO={empty:['está vacío'],full:['tiene algo']}, NUMS={gt:['es mayor que','num'],lt:['es menor que','num'],eq:['es igual a','num'],ent:['está entre','num2'],...VACIO};
+const OPS={state:{is:['es','estado'],not:['no es','estado'],...VACIO},text:{has:['contiene','texto'],is:['es','texto'],...VACIO},num:NUMS,money:NUMS,
+  date:{mes:['es de este mes'],sem:['es de esta semana'],hoy:['es hoy'],ult:['es de los últimos','dias'],old:['es de hace más de','dias'],prox:['es en los próximos','dias'],antes:['es antes del','fecha'],desp:['es después del','fecha'],...VACIO}};
+const ymd=(x=Date.now())=>{ const d=new Date(x); return new Date(d.getFullYear(),d.getMonth(),d.getDate()); }, ym=x=>{ const d=new Date(x); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }, dif=x=>Math.round((ymd(x)-ymd())/D);
+function pasa(t,r,w,seen=new Set()){
+  if(!w?.list?.length) return true; let ok=!w.any;
+  for(const k of w.list){ const x=cumple(t,r,k,seen); if(x.err) return x; ok=w.any?ok||x:ok&&x; } return ok;
+}
+function cumple(t,r,k,seen){
+  const c=col(t,k.col); if(!c) return {err:'rota'}; if(k.op==='key') return clave(t,r,c,seen)===k.v; if(!OPS[c.kind][k.op]) return {err:'rota'};
+  const x=valor(t,r.id,c.id,seen); if(x.err==='circulo'||x.err==='rota') return x; const hay=x.n!=null||x.v!=null;
+  if(k.op==='empty') return !hay; if(k.op==='full') return hay;
+  if(c.kind==='state') return k.op==='is'?x.v===k.v:x.v!==k.v; if(!hay) return false;
+  if(c.kind==='text') return k.op==='is'?fold(x.v)===fold(k.v):fold(x.v).includes(fold(k.v));
+  if(c.kind==='date'){ if(typeof x.v!=='number') return false; const n=dif(x.v), lun=(ymd().getDay()+6)%7;
+    return {mes:()=>ym(x.v)===ym(Date.now()),sem:()=>n>=-lun&&n<7-lun,hoy:()=>n===0,ult:()=>n<=0&&n>-k.v,old:()=>n<-k.v,prox:()=>n>=0&&n<=k.v,antes:()=>ymd(x.v)<ymd(k.v),desp:()=>ymd(x.v)>ymd(k.v)}[k.op](); }
+  if(x.n==null) return false; let v=k.v; if(k.by){ const y=valor(t,r.id,k.by,seen); if(y.err==='circulo'||y.err==='rota') return y; if(y.n==null) return false; v=y.n; }
+  return k.op==='gt'?x.n>v:k.op==='lt'?x.n<v:k.op==='ent'?x.n>=v&&x.n<=k.v2:Math.abs(x.n-v)<1e-6;
+}
+/* Grupo al que pertenece una fila: el estado, el texto o el mes */
+const clave=(t,r,c,seen)=>{ const v=valor(t,r.id,c.id,seen); return v.n!=null?String(v.n):v.v==null?'':c.kind==='date'&&typeof v.v==='number'?ym(v.v):String(v.v); };
+const nomClave=(c,k)=>{ if(k==='') return {t:'Sin '+c.name.toLowerCase()}; if(c.kind==='state'){ const e=c.states.find(s=>s.id===k); return {t:e?.name||k,s:e}; } if(c.kind==='date'&&/^\d{4}-\d\d$/.test(k)){ const n=new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleDateString('es-CO',{month:'long',year:'numeric'}); return {t:n[0].toUpperCase()+n.slice(1)}; } return {t:k}; };
+function claves(t,c,rs){
+  const ks=[...new Set(rs.map(r=>clave(t,r,c)))], vac=ks.includes(''), ot=ks.filter(Boolean);
+  if(c.kind==='state') ot.sort((a,b)=>c.states.findIndex(s=>s.id===a)-c.states.findIndex(s=>s.id===b)); else if(c.kind==='date') ot.sort().reverse(); else ot.sort((a,b)=>a.localeCompare(b,'es',{numeric:true})); return vac?[...ot,'']:ot;
+}
+/* Tablas «Resumir por»: las filas salen de la tabla de origen. Lo que la persona añade en sus propias columnas se conserva */
+function sincroniza(){
+  for(const t of data.tables){ const z=t.resumen; if(!z) continue; const o=T(z.table), by=col(o,z.by); if(!by) continue;
+    const ks=claves(o,by,o.rows.filter(r=>pasa(o,r,z.where)===true)), had=new Map(t.rows.map(r=>[r.key,r])), c0=t.cols.find(c=>c.lock), propio=r=>t.cols.some(c=>!fijo(c)&&(r.cells[c.id]?.v!=null||r.cells[c.id]?.calc));
+    t.rows=[...ks.map(k=>had.get(k)||{id:'g-'+k,key:k,type:'row',table:t.id,done:false,due:null,dueT:false,cells:{}}),...t.rows.filter(r=>!ks.includes(r.key)&&propio(r))];
+    if(c0){ c0.kind=by.kind==='state'?'state':'text'; if(by.kind==='state') c0.states=by.states; else delete c0.states; for(const r of t.rows){ const n=nomClave(by,r.key); r.cells[c0.id]={v:n.s?n.s.id:by.kind==='state'?null:n.t}; } }
+  }
+}
+const NF=new Intl.NumberFormat('es-CO',{maximumFractionDigits:2}), NF1=new Intl.NumberFormat('es-CO',{maximumFractionDigits:1}), DF=new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short'});
+const plata=(n,k)=>(n<0?'−':'')+(k==='money'?'$ ':'')+(k==='pct'?NF1:NF).format(Math.abs(n))+(k==='pct'?' %':'');
 const ERR={cero:['—','No se puede dividir por cero.'],rota:['Conexión rota','La columna o la casilla de la que leía ya no está.'],circulo:['En círculo','Esta casilla acabaría leyéndose a sí misma.'],operando:['—','Una de las casillas que usa no es un número.']};
 function texto(t,rid,c){
   const x=valor(t,rid,c.id); if(x.err&&ERR[x.err]) return {t:ERR[x.err][0],bad:1};
-  if(x.n!=null) return {t:plata(x.n,x.kind),n:1}; if(x.v==null) return {t:''};
+  if(x.n!=null) return {t:plata(x.n,x.kind),n:1}; if(x.v==null) return {t:c.lock?'Sin '+c.name.toLowerCase():''};
   if(c.kind==='state'&&rid!=='foot'){ const s=c.states?.find(s=>s.id===x.v); return s?{t:s.name,s}:{t:String(x.v)}; }
   if(c.kind==='date'&&typeof x.v==='number') return {t:DF.format(x.v)}; return {t:String(x.v),bad:!!x.err};
 }
@@ -230,20 +292,28 @@ const liso=x=>x.replace(/\x04\w+\|/g,'').replace(/ ?\x03 ?/g,' ').replace(/[\x01
 const flecha=()=>{ const f=el('span','fl','→'); f.setAttribute('aria-hidden','true'); return f; };
 function rico(x){ return (x.match(/\x01[^\x02]*\x02|\x04[^\x02]*\x02|\x03|[^\x01\x03\x04]+/g)||[]).map(p=>{ const k=p[0], v=p.slice(1,-1); if(k==='\x01') return el('span','nom',v); if(k==='\x03') return flecha();
   if(k==='\x04'){ const [c,n]=v.split('|'), e=el('span','est',n); e.style.cssText=`background:var(--k-${c});border-color:var(--kl-${c})`; return e; } return el('span','',p); }); }
-const AGG={sum:'Suma',avg:'Promedia',count:'Cuenta'}, BIN={add:'Suma',sub:'Resta',mul:'Multiplica',div:'Divide',mean:'Promedia'}, ENTRE={add:'más',sub:'menos',mul:'por',div:'entre',mean:'y'};
-const nomFila=(t,r)=>r==='foot'?'pie':String(row(t,r)?.cells[t.cols[0].id]?.v||'fila '+(t.rows.findIndex(x=>x.id===r)+1)), nomCas=(t,r,c)=>`${nomFila(t,r)} · ${col(t,c)?.name||'?'}`, nomCol=(t,c,aqui)=>(col(t,c)?N(col(t,c).name):'una columna borrada')+(t&&t.id!==aqui?` de ${t.title}`:'');
+const AGG={sum:'Suma',avg:'Promedia',count:'Cuenta',rows:'Cuenta las filas',max:'El mayor',min:'El menor',pct:'Porcentaje'}, BIN={add:'Suma',sub:'Resta',mul:'Multiplica',div:'Divide',mean:'Promedia'}, ENTRE={add:'más',sub:'menos',mul:'por',div:'entre',mean:'y'};
+const nomFila=(t,r)=>r==='foot'?'pie':String(texto(t,r,t.cols[0]).t||'fila '+(t.rows.findIndex(x=>x.id===r)+1)), nomCas=(t,r,c)=>`${nomFila(t,r)} · ${col(t,c)?.name||'?'}`, nomCol=(t,c,aqui)=>(col(t,c)?N(col(t,c).name):'una columna borrada')+(t&&t.id!==aqui?` de ${t.title}`:'');
 const nomOpe=(o,aqui)=>o.num!=null?NF.format(o.num):o.row?N(nomCas(T(o.table),o.row,o.col)):`el total de ${nomCol(T(o.table),o.col,aqui)}`;
 function frase(c,aqui){
-  if(c.src){ const t=T(c.src.table), w=c.where; return `${AGG[c.fn]} ${FL} ${nomCol(t,c.src.col,aqui)}`+(w?` ${FL} solo donde ${N(col(t,w.col)?.name||'?')} es ${E(col(t,w.col)?.states?.find(s=>s.id===w.is))}`:''); }
+  if(c.src){ const t=T(c.src.table); return `${AGG[c.fn]} ${FL} ${nomCol(t,c.src.col,aqui)}`+(c.where?` ${FL} ${fraseW(t,c.where)}`:''); }
+  if(c.fn==='pct') return `Porcentaje ${FL} ${nomCol(T(aqui),c.a.col,aqui)} ${FL} respecto al total`;
   const n=o=>o.row||o.num!=null||o.table?nomOpe(o,aqui):nomCol(T(aqui),o.col,aqui);
   return `${BIN[c.fn]} ${FL} ${n(c.a)} ${ENTRE[c.fn]} ${n(c.b)}`;
 }
+function fraseK(t,k){ const c=col(t,k.col), o=c&&OPS[c.kind][k.op]; if(!o) return 'una columna que ya no está'; const f=x=>N(NF.format(x));
+  const v={estado:()=>E(c.states.find(s=>s.id===k.v)),texto:()=>`«${k.v}»`,num:()=>k.by?nomCol(t,k.by,t.id):f(k.v),num2:()=>`${f(k.v)} y ${f(k.v2)}`,dias:()=>`${f(k.v)} ${k.v===1?'día':'días'}`,fecha:()=>N(DF.format(k.v))}[o[1]]; return `${N(c.name)} ${o[0]}${v?' '+v():''}`; }
+const fraseW=(t,w)=>'solo donde '+w.list.map(k=>fraseK(t,k)).join(w.any?' o ':' y ');
+/* Lo que hace una columna entera */
+const fraseCol=(c,t)=>c.calc?`En cada fila ${FL} `+frase(c.calc,t.id):c.res?`${AGG[c.res.fn]}${c.res.fn==='rows'?'':` ${FL} ${nomCol(T(t.resumen.table),c.res.col,t.id)}`} ${FL} por cada ${N(col(T(t.resumen.table),t.resumen.by)?.name||'?')}`:`Cada ${N(c.name)} que hay en ${T(t.resumen.table)?.title||'una tabla borrada'}`;
 /* Quién lee de esta columna o casilla (la otra punta de la conexión) */
 function usan(tid,cid,rid){
   const hit=(o,here)=>o&&o.num==null&&(o.table||here)===tid&&o.col===cid&&(!rid||!o.row||o.row===rid), out=[];
+  const enW=(w,tb)=>!rid&&tb===tid&&w?.list.some(k=>k.col===cid||k.by===cid);
   for(const t of data.tables){
+    const z=t.resumen; if(z&&z.table===tid&&!rid){ if(z.by===cid||enW(z.where,z.table)) out.push(`la tabla ${N(t.title)}`); else for(const c of t.cols) if(c.res?.col===cid) out.push(`${N(c.name)} de ${t.title}`); }
     for(const c of t.cols) if(c.calc&&(hit(c.calc.a,t.id)||hit(c.calc.b,t.id))) out.push(t.id===tid?N(c.name):`${N(c.name)} de ${t.title}`);
-    for(const r of [...t.rows,row(t,'foot')]) for(const [k,x] of Object.entries(r.cells)) if(x.calc&&(hit(x.calc.src)||hit(x.calc.a)||hit(x.calc.b))) out.push(N(nomCas(t,r.id,k))+(t.id===tid?'':` de ${t.title}`));
+    for(const r of [...t.rows,row(t,'foot')]) for(const [k,x] of Object.entries(r.cells)) if(x.calc&&(hit(x.calc.src)||hit(x.calc.a)||hit(x.calc.b)||enW(x.calc.where,x.calc.src?.table))) out.push(N(nomCas(t,r.id,k))+(t.id===tid?'':` de ${t.title}`));
   }
   return out;
 }
@@ -251,14 +321,33 @@ const meta=(t,rid,cid)=>{ const g=row(t,rid)?.cells[cid]?.goal; if(g==null) retu
 
 /* ================= Dibujo ================= */
 const fold=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const coincide=(t,r)=>(!t.filter||r.cells[t.filter.col]?.v===t.filter.is)&&(!query||t.cols.some(c=>fold(texto(t,r.id,c).t).includes(fold(query))));
+const coincide=(t,r)=>pasa(t,r,t.filter)===true&&(!query||t.cols.some(c=>fold(texto(t,r.id,c).t).includes(fold(query))));
 const filtrando=t=>!!(t.filter||query);
-function filas(t){ const a=t.rows; if(!filtrando(t)) return a; if(V.filtro==='ocultar') return a.filter(r=>coincide(t,r)); if(V.filtro==='mover') return [...a.filter(r=>coincide(t,r)),...a.filter(r=>!coincide(t,r))]; return a; }
+function ordena(t,a){
+  const o=t.sort, c=o&&col(t,o.col); if(!c) return a; const v=r=>{ const x=valor(t,r.id,c.id); return x.n!=null?x.n:x.v==null?null:c.kind==='state'?c.states.findIndex(s=>s.id===x.v):x.v; };
+  return a.map(r=>[r,v(r)]).sort(([p,x],[q,y])=>p.id===recien?1:q.id===recien?-1:x==null?(y==null?0:1):y==null?-1:(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'es',{numeric:true}))*o.dir).map(x=>x[0]);   /* lo vacío, siempre al final */
+}
+/* Lo que se ve, ya filtrado, ordenado y por grupos: [{k, c, rows}] (k undefined = sin grupos) */
+function bloques(t){
+  let a=ordena(t,t.rows); const c=col(t,t.group);
+  if(filtrando(t)){ const si=r=>coincide(t,r)||r.id===recien; if(V.filtro==='ocultar') a=a.filter(si); else if(V.filtro==='mover') a=[...a.filter(si),...a.filter(r=>!si(r))]; }
+  return c?claves(t,c,a).map(k=>({k,c,rows:a.filter(r=>clave(t,r,c)===k)})):[{rows:a}];
+}
+const filas=t=>bloques(t).flatMap(b=>b.k!==undefined&&t.fold?.[b.k]?[]:b.rows);
+/* Subtotal de un grupo: lo mismo que hace el pie; si no hay ningún pie, suma los números */
+function subtotal(t,c,rs){
+  if(!isNum(c.kind)) return ''; const k=t.foot[c.id]?.calc, alg=Object.values(t.foot).some(x=>x.calc), fn=k?(k.src?.table===t.id&&k.src.col===c.id&&!k.where?k.fn:null):alg?null:'sum'; if(!fn||fn==='pct') return '';
+  const xs=rs.filter(r=>coincide(t,r)).map(r=>valor(t,r.id,c.id)).filter(x=>x.n!=null), n=xs.map(x=>x.n); if(!n.length) return '—'; const s=n.reduce((a,b)=>a+b,0);
+  return fn==='count'?String(n.length):plata(fn==='avg'?s/n.length:fn==='max'?Math.max(...n):fn==='min'?Math.min(...n):s,xs[0].kind);
+}
+const principal=t=>t.cols.find(c=>t.foot[c.id]?.calc&&isNum(c.kind))||[...t.cols].reverse().find(c=>c.kind==='money')||t.cols.find(c=>isNum(c.kind));   /* la cifra que más importa de una tabla */
+const ponGrupo=(t,b)=>{ const n=nomClave(b.c,b.k), s=el('span'), m=b.rows.length; s.append(el('span','fl',t.fold?.[b.k]?'▸':'▾'),n.s?etiqueta(n.s):el('span','nom',n.t),el('small','',String(m))); return s; };
+const pliega=(t,b)=>{ (t.fold||={})[b.k]=!t.fold[b.k]; save(); draw(); };
 function etiqueta(s){ const e=el('span','tag',s.name); e.style.cssText=`background:var(--k-${s.c});border-color:var(--kl-${s.c});max-width:100%`; return e; }
 function pinta(td,t,r,c){
   const x=texto(t,r.id,c), cell=r.cells[c.id]||{};
   if(x.s) td.append(etiqueta(x.s)); else td.append(el('span',x.bad?'bad':'',x.t));
-  if(isNum(c.kind)||x.n) td.classList.add('n'); if(cell.calc||(c.calc&&r.id!=='foot')) td.classList.add('calc'); else if(cell.op) td.classList.add('op');
+  if(isNum(c.kind)||x.n) td.classList.add('n'); if(cell.calc||((c.calc||c.res)&&r.id!=='foot')) td.classList.add('calc'); else if(cell.op) td.classList.add('op');
   if(cell.due) td.firstChild.append(dueBadge(cell,cell.done));
   const m=meta(t,r.id,c.id); if(m){ const b=el('div','meta'), i=el('i'); i.style.width=m.p*100+'%'; b.append(i); td.append(b); }
 }
@@ -274,39 +363,51 @@ function draw(){
   $('titulo').textContent=t.title; $('deshacer').disabled=!undo.length; $('rehacer').disabled=!redo.length; $('buscar').setAttribute('aria-pressed',!$('cajaBuscar').hidden);
   $('tablas').replaceChildren(...data.tables.map(x=>{ const b=el('button','pill',x.title); b.setAttribute('aria-pressed',x===t); b.onclick=()=>{ data.tab=x.id; sel=null; query=$('q').value=''; save(); draw(); lienzo.scrollTo(0,0); }; return b; }),
     (()=>{ const b=el('button','pill ac','+ Tabla'); b.onclick=()=>pide('Tabla nueva','Nombre','',n=>change(()=>{ const a=uid(), b2=uid(); data.tables.push({id:data.tab=uid(),type:'table',title:n,filter:null,foot:{},cols:[{id:a,name:'Nombre',kind:'text'},{id:b2,name:'Valor',kind:'num'}],rows:[1,2,3].map(()=>nueva(data.tab))}); sel=null; })); return b; })());
-  const F=$('filtros'); F.replaceChildren(); F.hidden=V.vista!=='fichas'&&!t.filter;
-  if(t.filter){ const c=col(t,t.filter.col), b=el('button','pill ac',`${c?.name}: ${c?.states.find(s=>s.id===t.filter.is)?.name}  ✕`); b.setAttribute('aria-label','Quitar el filtro'); b.onclick=()=>change(()=>{ t.filter=null; }); F.append(b); }
+  const F=$('filtros'); F.replaceChildren(); F.hidden=V.vista!=='fichas'&&!t.filter&&!t.sort&&!t.group;
+  const vista=(txt,fn,quita,l)=>{ const d=el('div','vista'), a=el('button'), x=el('button','','✕'); a.append(...rico(txt)); a.onclick=()=>fn(a); x.setAttribute('aria-label',l); x.onclick=()=>change(quita); d.append(a,x); F.append(d); };
+  if(t.filter) vista(fraseW(t,t.filter).replace('solo donde','Solo'),()=>filtra(t),()=>{ t.filter=null; },'Quitar el filtro');
+  if(col(t,t.group)) vista('Por '+N(col(t,t.group).name),()=>toca({t:'col',col:t.group}),()=>{ t.group=null; },'Quitar los grupos');
+  if(col(t,t.sort?.col)) vista(`Orden ${FL} ${N(col(t,t.sort.col).name)} ${t.sort.dir<0?'↓':'↑'}`,()=>change(()=>{ t.sort.dir*=-1; }),()=>{ t.sort=null; },'Quitar el orden');
   if(V.vista==='fichas') for(const c of t.cols){ const b=el('button','pill'+(sel?.t==='col'&&sel.col===c.id?' on':''),c.name); b.onclick=()=>toca({t:'col',col:c.id}); F.append(b); }
   V.vista==='fichas'?dibujaFichas(t):dibujaTabla(t); dock();
 }
 function dibujaTabla(t){
-  const tb=el('table',asis?.pick?'pick':''), fs=filas(t), fu=fuentes(), hit=(a,b)=>sel&&sel.t===a&&(a==='cell'?sel.row===b[0]&&sel.col===b[1]:a==='row'?sel.row===b[0]:sel.col===b[1]);
+  const tb=el('table',asis?.pick?'pick':''), bs=bloques(t), fs=filas(t), fu=fuentes(), hit=(a,b)=>sel&&sel.t===a&&(a==='cell'?sel.row===b[0]&&sel.col===b[1]:a==='row'?sel.row===b[0]:sel.col===b[1]);
   const h=el('thead'), hr=el('tr'), hi=el('th','ix'); hr.append(hi);
-  t.cols.forEach((c,i)=>{ const th=el('th',(i?'':'fx')+(isNum(c.kind)?' n':'')+(hit('col',[0,c.id])?' sel in':'')+(fu.cols.has(c.id)?' src':'')+(c.calc?' calc':'')); th.append(el('span','',c.name)); th.onclick=()=>toca({t:'col',col:c.id}); hr.append(th); });
+  t.cols.forEach((c,i)=>{ const th=el('th',(i?'':'fx')+(isNum(c.kind)?' n':'')+(hit('col',[0,c.id])?' sel in':'')+(fu.cols.has(c.id)?' src':'')+(c.calc||c.res?' calc':'')); const hn=el('span','',c.name); if(t.sort?.col===c.id) hn.append(el('span','ord',t.sort.dir<0?'↓':'↑')); th.append(hn); th.onclick=()=>toca({t:'col',col:c.id}); hr.append(th); });
   const mc=el('th'); const mb=el('button','pill ac','+ Columna'); mb.onclick=e=>{ e.stopPropagation(); nuevaCol(t); }; mc.style.borderRight='0'; mc.append(mb); hr.append(mc); h.append(hr);
   const b=el('tbody');
-  for(const r of fs){
-    const tr=el('tr',(filtrando(t)&&!coincide(t,r)?'dim ':'')+(r.done?'hecha':'')), ix=el('td','ix'+(hit('row',[r.id])?' sel in':''),String(t.rows.indexOf(r)+1)); ix.onclick=()=>toca({t:'row',row:r.id}); tr.append(ix);
+  let num=0;
+  for(const g of bs){
+   if(g.k!==undefined){ const tr=el('tr','gr'); tr.append(el('td','ix')); const n0=Math.max(1,(t.cols.findIndex(c=>isNum(c.kind))+1||t.cols.length+1)-1); t.cols.forEach((c,i)=>{ if(i&&i<n0) return; const td=el('td',i?(isNum(c.kind)?'n':''):'fx'); if(i) td.append(el('span','',subtotal(t,c,g.rows))); else{ td.colSpan=n0; td.append(ponGrupo(t,g)); const m=ESTRECHO&&principal(t), v=m&&subtotal(t,m,g.rows); if(v) td.firstChild.append(el('span','nom',v)); } tr.append(td); }); tr.append(el('td')); tr.onclick=()=>pliega(t,g); b.append(tr); if(t.fold?.[g.k]) continue; }
+   for(const r of g.rows){ num++;
+    const tr=el('tr',(filtrando(t)&&!coincide(t,r)?'dim ':'')+(r.done?'hecha':'')), ix=el('td','ix'+(hit('row',[r.id])?' sel in':''),String(num)); ix.onclick=()=>toca({t:'row',row:r.id}); tr.append(ix);
     t.cols.forEach((c,i)=>{ const td=el('td',(i?'':'fx')+(hit('cell',[r.id,c.id])?' sel':'')+(hit('row',[r.id])||hit('col',[0,c.id])?' in':'')+(fu.cols.has(c.id)||fu.cells.has(r.id+'/'+c.id)?' src':'')); pinta(td,t,r,c); td.dataset.k=r.id+'/'+c.id; if(!i&&r.due) td.firstChild.append(dueBadge(r,r.done)); td.onclick=()=>toca({t:'cell',row:r.id,col:c.id}); tr.append(td); });
     const z=el('td'); z.style.borderRight='0'; tr.append(z); b.append(tr);
+   }
   }
   const f=el('tfoot'), fr=el('tr'); fr.append(el('td','ix'));
   t.cols.forEach((c,i)=>{ const td=el('td',(i?'':'fx')+(hit('cell',['foot',c.id])?' sel':'')+(fu.cells.has('foot/'+c.id)?' src':'')); pinta(td,t,row(t,'foot'),c); td.dataset.k='foot/'+c.id; const k=t.foot[c.id]?.calc;
-    if(filtrando(t)&&k?.src?.table===t.id&&!k.where){ const o=[]; for(const r of t.rows) if(coincide(t,r)){ const x=valor(t,r.id,k.src.col); if(x.n!=null) o.push(x.n); } const s=o.reduce((a,x)=>a+x,0); td.append(el('small','','Filtradas: '+plata(k.fn==='count'?o.length:k.fn==='avg'?(o.length?s/o.length:0):s,k.fn==='count'?'num':c.kind))); }
+    if(filtrando(t)&&k?.src?.table===t.id&&!k.where){ const o=[]; for(const r of t.rows) if(coincide(t,r)){ const x=valor(t,r.id,k.src.col); if(x.n!=null) o.push(x.n); } const s=o.reduce((a,x)=>a+x,0); td.append(el('small','','Filtradas: '+(k.fn==='max'||k.fn==='min'?(o.length?plata(Math[k.fn](...o),c.kind):'—'):plata(k.fn==='count'?o.length:k.fn==='avg'?(o.length?s/o.length:0):s,k.fn==='count'?'num':c.kind)))); }
     else if(!i&&!k) td.firstChild.replaceWith(el('span','empty','Pie')); td.onclick=()=>toca({t:'cell',row:'foot',col:c.id}); fr.append(td); });
   const z=el('td'); z.style.borderRight='0'; fr.append(z); f.append(fr); tb.append(h,b,f);
-  const mas=el('button','mas','+ Fila'); mas.id='masFila'; mas.onclick=()=>altaFila(t);
+  const mas=masFila(t);
   const x=lienzo.scrollLeft, y=lienzo.scrollTop; lienzo.replaceChildren(tb,mas);
   if(!fs.length) mas.before(el('p','empty mas','Ninguna fila coincide.')); lienzo.scrollTo(x,y);
 }
+/* Una tabla «Resumir por» no tiene filas propias: lo dice en lugar de ofrecer añadirlas */
+function masFila(t){ if(t.resumen) return el('p','empty mas','Las filas salen solas de '+(T(t.resumen.table)?.title||'una tabla borrada')+'.'); const m=el('button','mas','+ Fila'); m.id='masFila'; m.onclick=()=>altaFila(t); return m; }
 function dibujaFichas(t){
-  const y=lienzo.scrollTop, g=el('div','fichas'), p=t.cols[0], gr=[...t.cols].reverse().find(c=>c.kind==='money')||t.cols.find(c=>c.kind==='num');
-  for(const r of filas(t)){
+  const y=lienzo.scrollTop, g=el('div','fichas'), p=t.cols[0], gr=principal(t);
+  for(const q of bloques(t)){
+   if(q.k!==undefined){ const h=el('h3'); h.append(ponGrupo(t,q)); if(gr) h.append(el('b','',subtotal(t,gr,q.rows))); h.onclick=()=>pliega(t,q); g.append(h); if(t.fold?.[q.k]) continue; }
+   for(const r of q.rows){
     const b=el('button','ficha'+(filtrando(t)&&!coincide(t,r)?' dim':'')), d=el('div'); b.append(el('b','',texto(t,r.id,p).t||'Sin nombre')); const x=gr&&texto(t,r.id,gr); b.append(el('strong',x?.bad?'bad':'',x?.t||''));
     for(const c of t.cols){ if(c===p||c===gr) continue; const v=texto(t,r.id,c); if(!v.t) continue; d.append(v.s?etiqueta(v.s):el('span','',isNum(c.kind)?`${c.name}: ${v.t}`:v.t)); } if(r.due) d.append(dueBadge(r,r.done)); b.append(d); b.onclick=()=>asis?.pick?toast('Para elegir una casilla, cambia a la vista de tabla.'):ficha(t,r.id); g.append(b);
+   }
   }
   const s=el('div','totales'); for(const c of t.cols){ const v=texto(t,'foot',c); if(!v.t) continue; const b=el('button','',c.name+': '); b.append(el('b','',v.t)); b.onclick=()=>toca({t:'cell',row:'foot',col:c.id}); s.append(b); }
-  const mas=el('button','mas','+ Fila'); mas.id='masFila'; mas.onclick=()=>altaFila(t); lienzo.replaceChildren(g,mas,s); lienzo.scrollTop=y;
+  const mas=masFila(t); lienzo.replaceChildren(g,mas,s); lienzo.scrollTop=y;
 }
 
 /* ================= Barra de acciones: depende de lo que se toca ================= */
@@ -314,24 +415,28 @@ function dock(){
   const t=T(), P=$('frase'), A=$('acciones'), b=(txt,fn,cls='')=>{ const x=el('button','pill '+cls,txt); x.onclick=()=>fn(x); A.append(x); return x; }, di=(h,r)=>{ P.replaceChildren(el('strong','',h),...rico(r||'')); };
   A.replaceChildren();
   if(asis?.pick){ di(asis.pick.q,'Puedes cambiar de tabla'); b('Cancelar',()=>{ asis=null; draw(); }); return; }
-  if(!sel){ di('Toca una casilla, una columna o una fila','Aquí saldrá lo que puedes hacer con ella.'); b('+ Fila',()=>altaFila(t),'ac'); b('+ Columna',()=>nuevaCol(t)); return; }
+  if(!sel){ di('Toca una casilla, una columna o una fila','Aquí saldrá lo que puedes hacer con ella.'); if(!t.resumen) b('+ Fila',()=>altaFila(t),'ac'); b('+ Columna',()=>nuevaCol(t)); if(!t.resumen) b('Resumir por…',()=>resume(t)); b('Filtrar',()=>filtra(t)); return; }
   if(sel.t==='row'){
     const r=row(t,sel.row); if(!r){ sel=null; return dock(); } di(nomFila(t,r.id),r.done?'Hecha':r.due?'Con vencimiento':'Fila');
     b('Abrir ficha',()=>ficha(t,r.id),'ac'); b(r.done?'Quitar «hecha»':'Marcar hecha',()=>change(()=>{ r.done=!r.done; })); b(r.due?'Cambiar vencimiento':'Vencimiento',()=>vence(r));
-    b('Duplicar',()=>change(()=>{ const c=JSON.parse(JSON.stringify(r)); c.id=uid(); t.rows.splice(t.rows.indexOf(r)+1,0,c); sel={t:'row',row:c.id}; })); b('Borrar',()=>{ change(()=>{ t.rows=t.rows.filter(x=>x!==r); sel=null; }); toast('Fila borrada.',()=>step(undo,redo)); }); return;
+    if(t.resumen) return; b('Duplicar',()=>change(()=>{ const c=JSON.parse(JSON.stringify(r)); c.id=uid(); t.rows.splice(t.rows.indexOf(r)+1,0,c); sel={t:'row',row:c.id}; })); b('Borrar',()=>{ change(()=>{ t.rows=t.rows.filter(x=>x!==r); sel=null; }); toast('Fila borrada.',()=>step(undo,redo)); }); return;
   }
   const c=col(t,sel.col); if(!c){ sel=null; return dock(); }
   if(sel.t==='col'){
-    const u=usan(t.id,c.id); di('Columna '+c.name,c.calc?`En cada fila ${FL} `+frase(c.calc,t.id):KIND[c.kind]+(u.length?`. La usan: ${u.slice(0,3).join(', ')}${u.length>3?` y ${u.length-3} más`:''}`:''));
-    const nums=t.rows.map(r=>r.cells[c.id]?.v).filter(v=>v!=null&&v!==''); if(c.kind==='text'&&nums.length>1&&nums.every(v=>leer(v).n!=null)) b('Parecen números: cambiar a Número',()=>tipo(t,c,'num'),'chip');
-    if(isNum(c.kind)) b('Calcular',()=>abreAsis({t:'col',col:c.id}),'ac'); if(c.calc) b('Quitar cálculo',()=>change(()=>{ for(const r of t.rows){ const x=valor(t,r.id,c.id); r.cells[c.id]=x.n!=null?{v:Math.round(x.n*(c.kind==='money'?100:1e6))/(c.kind==='money'?1:1e6),updated:Date.now()}:{}; } delete c.calc; }));
-    if(c.kind==='state') b('Filtrar',x=>openMenu(c.states.map(s=>[s.name,()=>change(()=>{ t.filter={col:c.id,is:s.id}; })]),x,app),'ac'); else b('Contar',()=>abreAsis({t:'col',col:c.id},'agg:count'));
-    if(!c.calc) b('Tipo',x=>openMenu(Object.entries(KIND).map(([k,n])=>[(k===c.kind?'✓ ':'')+n,()=>tipo(t,c,k)]),x,app)); b('Nombre',()=>pide('Nombre de la columna','Nombre',c.name,n=>change(()=>{ c.name=n; })));
-    b('Mover ←',()=>mueve(t,c,-1)); b('Mover →',()=>mueve(t,c,1)); b('Borrar',()=>{ if(t.cols.length<2) return toast('La tabla necesita al menos una columna.'); const n=u.length; change(()=>{ t.cols=t.cols.filter(x=>x!==c); delete t.foot[c.id]; for(const r of t.rows) delete r.cells[c.id]; if(t.filter?.col===c.id) t.filter=null; sel=null; }); toast(n?`Columna borrada. ${n===1?'Una conexión queda rota':n+' conexiones quedan rotas'}.`:'Columna borrada.',()=>step(undo,redo)); }); return;
+    const u=usan(t.id,c.id); di('Columna '+c.name,(fijo(c)?fraseCol(c,t):KIND[c.kind])+(u.length?`. La usan: ${u.slice(0,3).join(', ')}${u.length>3?` y ${u.length-3} más`:''}`:''));
+    const nums=t.rows.map(r=>r.cells[c.id]?.v).filter(v=>v!=null&&v!==''); if(c.kind==='text'&&!c.lock&&nums.length>1&&nums.every(v=>leer(v).n!=null)) b('Parecen números: cambiar a Número',()=>tipo(t,c,'num'),'chip');
+    if(isNum(c.kind)) b('Calcular',()=>abreAsis({t:'col',col:c.id}),'ac'); else if(!t.resumen) b('Resumir por '+c.name,()=>resume(t,c),'ac');
+    b('Filtrar',x=>c.kind==='state'?openMenu([...c.states.map(s=>[s.name,()=>change(()=>{ const l=(t.filter?.list||[]).filter(k=>k.col!==c.id); t.filter={any:!!t.filter?.any,list:[...l,{col:c.id,op:'is',v:s.id}]}; })]),['Otra condición…',()=>filtra(t,c)]],x,app):filtra(t,c));
+    const pon2=d=>()=>change(()=>{ t.sort=d?{col:c.id,dir:d}:null; }), O={text:['De la A a la Z','De la Z a la A'],date:['Más antiguo primero','Más reciente primero'],state:['En su orden','Al revés']}[c.kind]||['De menor a mayor','De mayor a menor'];
+    b('Ordenar',x=>openMenu([...(isNum(c.kind)||c.kind==='date'?[[O[1],pon2(-1)],[O[0],pon2(1)]]:[[O[0],pon2(1)],[O[1],pon2(-1)]]),...(t.sort?[['Como estaba',pon2(0)]]:[])],x,app));
+    if(!isNum(c.kind)) b(t.group===c.id?'Desagrupar':'Agrupar',()=>change(()=>{ t.group=t.group===c.id?null:c.id; t.fold={}; }));
+    if(!isNum(c.kind)) b('Contar',()=>abreAsis({t:'col',col:c.id},'agg:count'));
+    b('Más…',x=>openMenu([['Cambiar nombre',()=>pide('Nombre de la columna','Nombre',c.name,n=>change(()=>{ c.name=n; }))],...(fijo(c)?[]:[['Cambiar tipo…',()=>openMenu(Object.entries(KIND).map(([k,n])=>[(k===c.kind?'✓ ':'')+n,()=>tipo(t,c,k)]),x,app)]]),...(c.calc?[['Quitar cálculo',()=>change(()=>{ for(const r of t.rows){ const x=valor(t,r.id,c.id); r.cells[c.id]=x.n!=null?{v:Math.round(x.n*(c.kind==='money'?100:1e6))/(c.kind==='money'?1:1e6),updated:Date.now()}:{}; } delete c.calc; })]]:[]),
+      ['Mover a la izquierda',()=>mueve(t,c,-1)],['Mover a la derecha',()=>mueve(t,c,1)],...(c.lock?[]:[['Borrar columna',()=>{ if(t.cols.length<2) return toast('La tabla necesita al menos una columna.'); const n=u.length; change(()=>{ t.cols=t.cols.filter(x=>x!==c); delete t.foot[c.id]; for(const r of t.rows) delete r.cells[c.id]; if(t.filter?.list.some(k=>k.col===c.id||k.by===c.id)) t.filter=null; if(t.group===c.id) t.group=null; if(t.sort?.col===c.id) t.sort=null; sel=null; }); toast(n?`Columna borrada. ${n===1?'Una conexión queda rota':n+' conexiones quedan rotas'}.`:'Columna borrada.',()=>step(undo,redo)); }]])],x,app)); return;
   }
-  const r=row(t,sel.row), x=r?.cells[c.id]||{}, k=x.calc||(sel.row!=='foot'&&c.calc), v=valor(t,sel.row,c.id), m=meta(t,sel.row,c.id); if(!r){ sel=null; return dock(); }
+  const r=row(t,sel.row), x=r?.cells[c.id]||{}, k=x.calc||(sel.row!=='foot'&&fijo(c)), v=valor(t,sel.row,c.id), m=meta(t,sel.row,c.id); if(!r){ sel=null; return dock(); }
   const u=usan(t.id,c.id,sel.row).filter(s=>s!==N(nomCas(t,sel.row,c.id)));
-  di(nomCas(t,sel.row,c.id),[v.err&&ERR[v.err]?ERR[v.err][1]:'',k?frase(k,t.id):x.op?`${x.op} = ${texto(t,r.id,c).t}`:'',v.fuera?`${v.fuera===1?'1 casilla no se pudo contar':v.fuera+' casillas no se pudieron contar'}`:'',m?(m.ok?`Completado: llegó a ${plata(m.m,m.k)}`:`Meta: ${plata(m.m,m.k)} (${Math.floor(m.p*100)} %)`):'',!k&&u.length?'La usa '+u[0]+(u.length>1?` y ${u.length-1} más`:''):''].filter(Boolean).join('. ')||(sel.row==='foot'?'Aquí puedes poner un total':KIND[c.kind]));
+  di(nomCas(t,sel.row,c.id),[v.err&&ERR[v.err]?ERR[v.err][1]:'',k?(x.calc?frase(x.calc,t.id):fraseCol(c,t)):x.op?`${x.op} = ${texto(t,r.id,c).t}`:'',v.fuera?`${v.fuera===1?'1 casilla no se pudo contar':v.fuera+' casillas no se pudieron contar'}`:'',m?(m.ok?`Completado: llegó a ${plata(m.m,m.k)}`:`Meta: ${plata(m.m,m.k)} (${Math.floor(m.p*100)} %)`):'',!k&&u.length?'La usa '+u[0]+(u.length>1?` y ${u.length-1} más`:''):''].filter(Boolean).join('. ')||(sel.row==='foot'?'Aquí puedes poner un total':KIND[c.kind]));
   if(x.calc){ b('Cambiar cálculo',()=>{ const k=x.calc; asis={para:{...sel},home:t.id,p:k.src?{fn:'agg:'+k.fn,src:k.src,where:k.where||0}:{fn:'bin:'+k.fn,a:k.a,b:k.b}}; asis.p.dest={table:t.id,row:sel.row,col:sel.col}; if(v.err==='rota') asis.p={}; pasoAsis(); },'ac'); b('Quitar cálculo',()=>change(()=>{ r.cells[c.id]={updated:Date.now()}; })); }
   else if(k) b('Ver la columna',()=>toca({t:'col',col:c.id}),'ac');
   else if(sel.row==='foot') b('Calcular',()=>abreAsis({...sel}),'ac');
@@ -343,7 +448,7 @@ const KIND={text:'Texto',num:'Número',money:'Dinero',date:'Fecha',state:'Estado
 function toca(s){
   if(edit) cierra(true);
   if(asis?.pick){ if(s.t!=='cell') return toast('Toca una casilla.'); const p=asis.pick; asis.pick=null; return p.fn(data.tab,s.row,s.col); }
-  const same=sel&&sel.t===s.t&&sel.row===s.row&&sel.col===s.col; buzz(4); sel=s;
+  if(s.row!==recien) recien=null; const same=sel&&sel.t===s.t&&sel.row===s.row&&sel.col===s.col; buzz(4); sel=s;
   if(same&&s.t==='cell') return edita(); if(same&&s.t==='row') return ficha(T(),s.row); draw();
   lienzo.focus({preventScroll:true});
 }
@@ -359,9 +464,10 @@ function tipo(t,c,k){
 const COL=['salvia','cielo','arena','lavanda','rosa','menta','terracota','papel'];
 const nueva=t=>({id:uid(),type:'row',table:t,done:false,due:null,dueT:false,cells:{}});
 function nuevaCol(t){ hoja('Columna nueva',(h,cierra)=>{ const c=campo('Nombre',''), g=el('div','lista'); g.append(el('h3','','¿Qué va a guardar?')); const ej={text:'Nombres, notas',num:'Cantidades',money:'Precios, pagos',date:'Días',state:'Categorías, etapas'};
-  for(const [k,n] of Object.entries(KIND)) g.append(opcion(n,ej[k],()=>{ const nom=c.in.value.trim()||n; cierra(); change(()=>{ const id=uid(); t.cols.push({id,name:nom,kind:k,...(k==='state'?{states:[]}:{})}); sel={t:'col',col:id}; }); lienzo.scrollTo({left:1e5}); })); h.append(c,g); if(!matchMedia('(pointer:coarse)').matches) c.in.focus(); }); }
+  for(const [k,n] of Object.entries(KIND)) g.append(opcion(n,ej[k],()=>{ const nom=c.in.value.trim()||n; cierra(); change(()=>{ const id=uid(); t.cols.push({id,name:nom,kind:k,...(k==='state'?{states:[]}:{})}); sel={t:'col',col:id}; }); lienzo.scrollTo({left:1e5}); })); if(t.resumen){ const o=T(t.resumen.table), g2=[]; if(o) for(const m of medidas(o)) g2.push(opcion(m.t,m.s,()=>{ const nom=c.in.value.trim()||m.nom; cierra(); change(()=>{ const id=ponMedida(t,o,m.v,nom); sel={t:'col',col:id}; }); lienzo.scrollTo({left:1e5}); })); g.prepend(el('h3','','Otro cálculo de '+(o?.title||'…')),...g2); g.querySelectorAll('h3')[1].textContent='O una columna tuya'; }
+  h.append(c,g); if(!matchMedia('(pointer:coarse)').matches) c.in.focus(); }); }
 function altaFila(t){
-  const r=nueva(t.id); if(t.filter) r.cells[t.filter.col]={v:t.filter.is}; if(query){ query=$('q').value=''; $('cajaBuscar').hidden=true; }
+  if(t.resumen) return; const r=nueva(t.id); recien=r.id; if(t.filter&&!t.filter.any) for(const k of t.filter.list) if(k.op==='is') r.cells[k.col]={v:k.v}; if(query){ query=$('q').value=''; $('cajaBuscar').hidden=true; }
   change(()=>{ t.rows.push(r); sel={t:'cell',row:r.id,col:t.cols[0].id}; }); lienzo.scrollTop=1e6;
   if(V.alta==='ficha'||V.vista==='fichas') ficha(t,r.id,true); else edita();
 }
@@ -369,7 +475,7 @@ function altaFila(t){
 /* ================= Escribir en una casilla ================= */
 function edita(first){
   const t=T(), c=col(t,sel.col), r=row(t,sel.row), x=r.cells[c.id]||{};
-  if(sel.row==='foot'||x.calc) return abreAsis({...sel}); if(c.calc) return toca({t:'col',col:c.id});
+  if(sel.row==='foot'||x.calc) return abreAsis({...sel}); if(fijo(c)) return toca({t:'col',col:c.id});
   const td=lienzo.querySelector(`[data-k="${CSS.escape(r.id+'/'+c.id)}"]`); if(!td) return ficha(t,r.id);
   if(c.kind==='state') return openMenu([...c.states.map(s=>[(s.id===x.v?'✓ ':'')+s.name,()=>pon(t,r,c,s.id)]),['Nuevo…',()=>pide('Estado nuevo','Nombre','',n=>{ const id=uid(); change(()=>{ c.states.push({id,name:n,c:COL[c.states.length%8]}); r.cells[c.id]={...x,v:id,updated:Date.now()}; }); })]],td,app);
   if(c.kind==='date'){ const o={due:typeof x.v==='number'?x.v:null,dueT:false}; return fecha.open(o,()=>pon(t,r,c,o.due)); }
@@ -413,7 +519,7 @@ function ficha(t,id,nuevaFila){
   const guardaTodo=()=>{ let ok=true; for(const [c,i] of ins) if(!guarda(t,row(t,id),c,i.value)){ ok=false; i.focus(); } return ok; };
   const pintaF=()=>hoja(nuevaFila?'Fila nueva':nomFila(t,id),(h,cierra)=>{ ins.length=0; const r=row(t,id), L=el('div','lista'), ops=el('div','pie'); ops.style.padding='0 10px'; ops.hidden=true;
     for(const c of t.cols){ const x=r.cells[c.id]||{};
-      if(c.calc||x.calc){ const d=el('div','campo'); d.append(el('span','l',c.name),el('div','fijo',texto(t,id,c).t||'Aún sin datos'),(()=>{ const q=el('span','l'); q.append(...rico(frase(x.calc||c.calc,t.id))); return q; })()); L.append(d); continue; }
+      if(fijo(c)||x.calc){ const d=el('div','campo'); d.append(el('span','l',c.name),el('div','fijo',texto(t,id,c).t||'Aún sin datos'),(()=>{ const q=el('span','l'); q.append(...rico(x.calc?frase(x.calc,t.id):fraseCol(c,t))); return q; })()); L.append(d); continue; }
       if(c.kind==='state'){ const d=el('div','campo'), g=el('div','op2'); d.append(el('span','l',c.name),g); for(const s of c.states){ const b=el('button','',s.name); b.style.cssText=`background:var(--k-${s.c});border-color:var(--kl-${s.c})`; b.setAttribute('aria-pressed',x.v===s.id); b.onclick=()=>{ if(guardaTodo()){ const y=L.scrollTop; pon(t,row(t,id),c,x.v===s.id?null:s.id); pintaF(); $('hoja').querySelector('.lista').scrollTop=y; } }; g.append(b); } if(!c.states.length) g.append(el('span','l','Añade estados tocando una casilla de esta columna.')); L.append(d); continue; }
       if(c.kind==='date'){ const d=el('div','campo'), g=el('div','op2'), b=el('button','',typeof x.v==='number'?new Date(x.v).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'}):'Elegir día'); b.onclick=()=>{ if(!guardaTodo()) return; const o={due:typeof x.v==='number'?x.v:null}; fecha.open(o,()=>{ const y=L.scrollTop; pon(t,row(t,id),c,o.due); pintaF(); $('hoja').querySelector('.lista').scrollTop=y; }); }; g.append(b); d.append(el('span','l',c.name),g); L.append(d); continue; }
       const d=campo(c.name,crudo(x,c)); if(isNum(c.kind)){ d.in.inputMode='decimal'; d.in.placeholder='Un número, o 1+2'; const k=el('div','op2'); k.hidden=true; d.append(k); d.in.onfocus=()=>{ teclas(d.in,k); k.hidden=false; d.scrollIntoView({block:'nearest'}); }; d.in.onblur=()=>{ k.hidden=true; }; }
@@ -427,6 +533,38 @@ function ficha(t,id,nuevaFila){
 /* ================= Listas guiadas: qué haces → con qué → cómo → dónde ================= */
 let asis=null;
 function abreAsis(para,fn){ asis={para,p:fn?{fn}:{},home:data.tab}; pasoAsis(); }
+/* Hojas de condiciones: la misma para calcular y para filtrar */
+function condiciones(t,w0,done,fin,tit,desde){
+  const w=w0?JSON.parse(JSON.stringify(w0)):{any:false,list:[]};
+  const pinta=()=>hoja(tit,h=>{ const L=el('div','lista'); L.append(el('h3','q','¿Qué filas cuentan?'),el('h3','','Solo donde…'));
+    w.list.forEach((k,i)=>{ if(i) L.append(el('p','une',w.any?'o':'y')); const d=el('div','cond'), a=el('button'), x=el('button','icon-btn','✕'); a.append(...rico(fraseK(t,k))); a.onclick=()=>nuevaCond(t,{col:k.col},n=>{ w.list[i]=n; pinta(); },fin,tit); x.setAttribute('aria-label','Quitar esta condición'); x.onclick=()=>{ w.list.splice(i,1); if(w.list.length) pinta(); else{ cierraHoja(true); done(null); } }; d.append(a,x); L.append(d); });
+    L.append(opcion('+ Otra condición','',()=>nuevaCond(t,{},n=>{ w.list.push(n); pinta(); },fin,tit)));
+    if(w.list.length>1){ const g=el('div','campo'); g.append(segmented('Tienen que cumplirse',w.any,[[false,'Todas'],[true,'Cualquiera']],v=>{ w.any=v; pinta(); })); L.append(g); }
+    const n=t.rows.filter(r=>pasa(t,r,w)===true).length, b=el('div','da'), p=el('div','pie'), ok=el('button','ok','Listo'); b.append(el('b','',`${n} de ${t.rows.length}`),el('small','',n===1?'fila lo cumple ahora mismo':'filas lo cumplen ahora mismo')); ok.onclick=()=>{ cierraHoja(true); done(w); }; p.append(ok); h.append(L,b,p); },fin);
+  if(desde||!w.list.length) nuevaCond(t,desde?{col:desde.id}:{},k=>{ w.list.push(k); pinta(); },fin,tit); else pinta();
+}
+function nuevaCond(t,k,done,fin,tit){
+  const c=col(t,k.col), o=c&&k.op&&OPS[c.kind][k.op]; if(o&&!o[1]) return done(k);
+  hoja(tit,h=>{ const F=el('div','frase'), L=el('div','lista'), va=(x,f)=>{ const b=el('button'); b.append(...rico(x)); b.title='Cambiar'; b.onclick=f; F.append(b,' '); };
+    if(c){ F.append('Solo donde '); va(N(c.name),()=>nuevaCond(t,{},done,fin,tit)); if(o) va(o[0],()=>nuevaCond(t,{col:k.col},done,fin,tit)); F.append(el('i','','?')); h.append(F); } h.append(L); const q=x=>L.append(el('h3','q',x));
+    if(!c){ q('¿En qué te fijas?'); for(const x of t.cols) L.append(opcion(N(x.name),KIND[x.kind],()=>nuevaCond(t,{col:x.id},done,fin,tit))); return; }
+    if(!o){ q('¿Qué tiene que pasar?'); for(const [id,[n]] of Object.entries(OPS[c.kind])) L.append(opcion(n[0].toUpperCase()+n.slice(1)+(OPS[c.kind][id][1]?'…':''),'',()=>nuevaCond(t,{col:c.id,op:id},done,fin,tit))); return; }
+    if(o[1]==='estado'){ q('¿Cuál?'); for(const s of c.states) L.append(opcion(E(s),'',()=>done({...k,v:s.id}))); return; }
+    if(o[1]==='fecha'){ q('¿Qué día?'); L.append(opcion('Elegir en el calendario…','',()=>{ const d={due:null}; fecha.open(d,()=>{ if(d.due) done({...k,v:d.due}); }); })); return; }
+    const a=campo(o[1]==='texto'?'Texto':o[1]==='dias'?'Cuántos días':o[1]==='num2'?'Desde':'Número',''), z=o[1]==='num2'&&campo('Hasta',''), p=el('div','pie'), ok=el('button','ok','Seguir'); L.append(a); if(z) L.append(z);
+    for(const i of [a,z]) if(i){ if(o[1]!=='texto') i.in.inputMode='decimal'; i.in.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter') ok.click(); if(e.key==='Escape') cierraHoja(); }; }
+    ok.onclick=()=>{ const s=a.in.value.trim(); if(o[1]==='texto'){ if(s) done({...k,v:s}); return; } const n=leer(s).n, m=z?leer(z.in.value).n:0; if(n==null||m==null||(o[1]==='dias'&&!(n>=1))) return toast(o[1]==='dias'?'Escribe cuántos días, desde 1.':'Escribe un número.'); done(z?{...k,v:Math.min(n,m),v2:Math.max(n,m)}:{...k,v:o[1]==='dias'?Math.round(n):n}); };
+    if(o[1]==='num'){ const ot=t.cols.filter(x=>isNum(x.kind)&&x!==c); if(ot.length){ L.append(el('h3','','O compárala con otra columna de la misma fila')); for(const x of ot) L.append(opcion(N(x.name),KIND[x.kind],()=>done({...k,by:x.id}))); } }
+    p.append(ok); h.append(p); a.in.focus();
+  },fin);
+}
+const filtra=(t,c)=>condiciones(t,t.filter,w=>change(()=>{ t.filter=w; }),null,'Filtrar',c);
+/* Resumir por: crea una tabla que se mantiene al día */
+const MED=[['sum','Suma'],['avg','Promedio'],['max','El mayor'],['min','El menor'],['pct','Porcentaje']];
+function medidas(t){ const ns=t.cols.filter(c=>isNum(c.kind)), pref=ns.find(c=>t.foot[c.id]?.calc)||ns.find(c=>c.calc)||ns[0], ord=pref?[pref,...ns.filter(c=>c!==pref)]:[]; return [...MED.flatMap(([f,n])=>ord.map(c=>({g:{sum:'Sumar',avg:'Promediar',max:'El mayor',min:'El menor',pct:'Qué parte del total'}[f],t:N(c.name),s:n,v:{fn:f,col:c.id},p:`${n} de ${N(c.name)}`,nom:f==='sum'?c.name:`${n} de ${c.name}`}))),{g:'Contar',t:'Cuántas filas hay',s:'',v:{fn:'rows',col:null},p:'Cuántas filas hay',nom:'Cuántas'}]; }
+function ponMedida(t,o,v,nom){ const id=uid(), c=col(o,v.col), fn=v.fn; t.cols.push({id,name:nom,kind:fn==='rows'||fn==='pct'?'num':c.kind,res:{fn,col:v.col||t.resumen.by}}); const f={sum:'sum',rows:'sum',pct:'sum',max:'max',min:'min'}[fn]; if(f) t.foot[id]={calc:{fn:f,src:{table:t.id,col:id},where:null}}; return id; }
+function resume(t,c){ asis={para:{t:'res'},home:t.id,p:c?{by:c.id}:{}}; pasoAsis(); }
+function creaResumen(a){ const o=T(a.home), by=col(o,a.p.by), m=medidas(o).find(x=>JSON.stringify(x.v)===JSON.stringify(a.p.med)), id=uid(), t={id,type:'table',title:`${m.nom} por ${by.name.toLowerCase()}`,filter:null,resumen:{table:o.id,by:by.id,where:a.p.where||null},foot:{},cols:[{id:uid()+'k',name:by.kind==='date'?'Mes':by.name,kind:'text',lock:true}],rows:[]}; ponMedida(t,o,a.p.med,m.nom); return t; }
 function elige(q,fn){ cierraHoja(true); asis.pick={q,fn}; sel=null; if(V.vista==='fichas'){ V.vista='tabla'; } draw(); }
 function grupoCols(ok,pick){ const out=[]; for(const t of [T(asis.home),...data.tables.filter(x=>x.id!==asis.home)]) for(const c of t.cols) if(ok(c)) out.push({g:t.id===asis.home?'De esta tabla':'De '+t.title,t:N(c.name),s:KIND[c.kind],v:{table:t.id,col:c.id},p:`${N(c.name)}${t.id===asis.home?'':' de '+t.title}`}); return out; }
 function operandos(k){ return [{g:'Una casilla',t:'Tocarla en la tabla…',act:()=>elige('Toca la casilla que quieres usar',(tb,r,c)=>{ asis.p[k]={table:tb,row:r,col:c}; pasoAsis(); })},{g:'Un número fijo',t:'Escribirlo…',act:()=>pideNum(k)},...grupoCols(c=>isNum(c.kind)).map(o=>({...o,g:'El total de una columna'+(o.g==='De esta tabla'?'':' '+o.g.toLowerCase().replace('de ','de ')),p:'el total de '+o.p}))]; }
@@ -434,13 +572,14 @@ function pideNum(k){ cierraHoja(true); pide('Un número fijo','Número','',s=>{ 
 /* Lista de pasos según lo elegido hasta ahora; el primero sin respuesta es el que se pregunta */
 function pasos(){
   const {para,p,home}=asis, t=T(home), c=col(t,para.col), out=[], agg=p.fn?.startsWith('agg:'), fn=p.fn?.split(':')[1];
-  const donde=(tb)=>{ const o=[{t:'Todas las filas',v:0,p:'en todas las filas'}]; for(const k of tb.cols) if(k.kind==='state') for(const s of k.states) o.push({g:`Solo donde ${N(k.name)} es…`,t:E(s),v:{col:k.id,is:s.id},p:`solo donde ${N(k.name)} es ${E(s)}`}); return o; };
-  const A=[['sum','Suma','Todo junto'],['avg','Promedia','El valor medio'],['count','Cuenta','Cuántas hay']], B=[['mul','Multiplica','Cantidad por precio'],['add','Suma','Una más otra'],['sub','Resta','Una menos otra'],['div','Divide','Una entre otra'],['mean','Promedia','La media de las dos']];
+  const donde=(tb)=>{ const o=[{t:'Todas las filas',v:0,p:'en todas las filas'}]; o.push({t:'Solo las que cumplan algo…',s:'Números, fechas, textos',act:()=>condiciones(tb,p.where||null,w=>{ asis.p.where=w||0; pasoAsis(); },()=>{ asis=null; draw(); },'Qué filas cuentan')}); for(const k of tb.cols) if(k.kind==='state') for(const s of k.states) o.push({g:`Solo donde ${N(k.name)} es…`,t:E(s),v:{any:false,list:[{col:k.id,op:'is',v:s.id}]},p:`solo donde ${N(k.name)} es ${E(s)}`}); return o; };
+  const A=[['sum','Suma','Todo junto'],['avg','Promedia','El valor medio'],['count','Cuenta','Cuántas hay'],['max','El mayor','El valor más alto'],['min','El menor','El más bajo'],...(para.t==='col'?[]:[['pct','Porcentaje','Qué parte es del total']])], B=[['mul','Multiplica','Cantidad por precio'],['add','Suma','Una más otra'],['sub','Resta','Una menos otra'],['div','Divide','Una entre otra'],['mean','Promedia','La media de las dos'],['pct','Porcentaje','Su parte del total']];
+  if(para.t==='res'){ const qs=t.cols.filter(x=>!isNum(x.kind)); return [{k:'med',q:'¿Qué quieres saber?',o:medidas(t)},{k:'by',q:'¿Por cada qué?',pre:'por',o:qs.map(x=>({t:N(x.name),s:x.kind==='date'?'Mes a mes':KIND[x.kind],v:x.id,p:N(x.name)+(x.kind==='date'?', mes a mes':'')}))},{k:'where',q:'¿Qué filas cuentan?',o:donde(t)}]; }
   if(para.t==='col'){
     out.push({k:'fn',q:'¿Qué quieres hacer?',o:[...A.map(([v,t,s])=>({g:'Un solo resultado de toda la columna',t,s,v:'agg:'+v,p:`${t} ${FL} ${N(c.name)}`})),...B.map(([v,t,s])=>({g:'Un resultado en cada fila',t,s,v:'row:'+v,p:`${t} ${FL} ${N(c.name)}`}))]});
     if(!p.fn) return out;
     if(agg){ out.push({k:'where',q:'¿Qué filas cuentan?',o:donde(t)},{k:'dest',q:'¿Dónde pongo el resultado?',o:[{t:'Al pie de la columna',v:{table:home,row:'foot',col:c.id},p:'al pie'},{t:'En otra casilla…',s:'La tocas en la tabla',act:()=>elige('Toca la casilla donde va el resultado',destino)}]}); }
-    else out.push({k:'b',q:`¿${ENTRE[fn][0].toUpperCase()+ENTRE[fn].slice(1)} qué?`,pre:ENTRE[fn],o:[...t.cols.filter(x=>isNum(x.kind)&&x!==c).map(x=>({g:'Otra columna de la misma fila',t:N(x.name),s:KIND[x.kind],v:{col:x.id},p:N(x.name)})),{g:'Un número fijo',t:'Escribirlo…',act:()=>pideNum('b')}]},{k:'dest',q:'¿Dónde pongo los resultados?',o:[{t:'En una columna nueva',s:'Junto a '+c.name,v:'nueva',p:'en una columna nueva'},...t.cols.filter(x=>isNum(x.kind)&&x!==c&&x.id!==p.b?.col&&!x.calc&&t.rows.every(r=>r.cells[x.id]?.v==null&&!r.cells[x.id]?.calc)).map(x=>({g:'Una columna vacía',t:N(x.name),v:x.id,p:'en '+N(x.name)}))]});
+    else if(fn!=='pct') out.push({k:'b',q:`¿${ENTRE[fn][0].toUpperCase()+ENTRE[fn].slice(1)} qué?`,pre:ENTRE[fn],o:[...t.cols.filter(x=>isNum(x.kind)&&x!==c).map(x=>({g:'Otra columna de la misma fila',t:N(x.name),s:KIND[x.kind],v:{col:x.id},p:N(x.name)})),{g:'Un número fijo',t:'Escribirlo…',act:()=>pideNum('b')}]}); if(!agg) out.push({k:'dest',q:'¿Dónde pongo los resultados?',o:[{t:'En una columna nueva',s:'Junto a '+c.name,v:'nueva',p:'en una columna nueva'},...t.cols.filter(x=>isNum(x.kind)&&x!==c&&x.id!==p.b?.col&&!fijo(x)&&t.rows.every(r=>r.cells[x.id]?.v==null&&!r.cells[x.id]?.calc)).map(x=>({g:'Una columna vacía',t:N(x.name),v:x.id,p:'en '+N(x.name)}))]});
     return out;
   }
   out.push({k:'fn',q:'¿Qué hace esta casilla?',o:[...A.map(([v,t,s])=>({g:'Con una columna',t,s,v:'agg:'+v})),...[['add','Suma'],['sub','Resta'],['mul','Multiplica'],['div','Divide'],['mean','Promedia']].map(([v,t])=>({g:'Con dos valores',t,s:{add:'Uno más otro',sub:'Uno menos otro',mul:'Uno por otro',div:'Uno entre otro',mean:'La media de los dos'}[v],v:'bin:'+v}))]});
@@ -450,29 +589,31 @@ function pasos(){
   const last=agg?p.where!==undefined:p.b; if(last) out.push({k:'dest',q:'¿Dónde pongo el resultado?',o:[{t:'Aquí mismo',s:nomCas(t,para.row,para.col),v:{table:home,row:para.row,col:para.col},p:'aquí'},{t:'En otra casilla…',s:'La tocas en la tabla',act:()=>elige('Toca la casilla donde va el resultado',destino)}]});
   return out;
 }
-function destino(tb,r,c){ const k=col(T(tb),c); if(k.calc&&r!=='foot'){ toast(`«${k.name}» ya se calcula sola. Elige otra casilla.`); return elige('Toca la casilla donde va el resultado',destino); } asis.p.dest={table:tb,row:r,col:c}; pasoAsis(); }
+function destino(tb,r,c){ const k=col(T(tb),c); if(fijo(k)&&r!=='foot'){ toast(`«${k.name}» ya se calcula sola. Elige otra casilla.`); return elige('Toca la casilla donde va el resultado',destino); } asis.p.dest={table:tb,row:r,col:c}; pasoAsis(); }
 function resultado(){
-  const {para,p,home}=asis, fn=p.fn.split(':')[1]; if(para.t==='col'&&p.fn.startsWith('row:')) return {col:true,calc:{fn,a:{col:para.col},b:p.b}};
+  const {para,p,home}=asis, fn=p.fn.split(':')[1]; if(para.t==='col'&&p.fn.startsWith('row:')) return {col:true,calc:{fn,a:{col:para.col},...(p.b?{b:p.b}:{})}};
   return {calc:p.fn.startsWith('agg:')?{fn,src:p.src||{table:home,col:para.col},where:p.where||null}:{fn,a:p.a,b:p.b}};
 }
 function pasoAsis(){
-  if(data.tab!==asis.home){ data.tab=asis.home; } sel={...asis.para}; draw();
+  const res=asis.para.t==='res'; if(data.tab!==asis.home){ data.tab=asis.home; } sel=res?null:{...asis.para}; draw();
   const ps=pasos(), i=ps.findIndex(s=>asis.p[s.k]===undefined), fin=i<0;
-  hoja(asis.para.t==='col'?'Con la columna '+N(col(T(),asis.para.col).name):'En la casilla '+N(nomCas(T(),asis.para.row,asis.para.col)),h=>{
+  hoja(res?'Resumir '+N(T().title):asis.para.t==='col'?'Con la columna '+N(col(T(),asis.para.col).name):'En la casilla '+N(nomCas(T(),asis.para.row,asis.para.col)),h=>{
     const F=el('div','frase'); ps.slice(0,fin?ps.length:i+1).forEach((s,j)=>{ const v=asis.p[s.k]; if(s.pre) F.append(` ${s.pre} `); if(v===undefined){ if(j){ if(!s.pre) F.append(flecha()); F.append(el('i','','?')); } return; } if(j) F.append(' ');
-      const o=s.o.find(o=>o.v!==undefined&&JSON.stringify(o.v)===JSON.stringify(v)), b=el('button'); if(j&&!s.pre) b.append(flecha()); b.append(...rico(o?.p||o?.t||(s.k==='dest'?`en ${N(nomCas(T(v.table),v.row,v.col))}`:nomOpe(v,asis.home)))); b.title='Cambiar'; b.onclick=()=>{ for(const q of ps.slice(j)) delete asis.p[q.k]; if(s.k==='fn') asis.p={}; pasoAsis(); }; F.append(b); });
+      const o=s.o.find(o=>o.v!==undefined&&JSON.stringify(o.v)===JSON.stringify(v)), b=el('button'); if(j&&!s.pre) b.append(flecha()); b.append(...rico(o?.p||o?.t||(s.k==='dest'?`en ${N(nomCas(T(v.table),v.row,v.col))}`:s.k==='where'?fraseW(T(res||asis.para.t==='col'?asis.home:asis.p.src.table),v):nomOpe(v,asis.home)))); b.title='Cambiar'; b.onclick=()=>{ if(s.k==='where'&&v&&!o) return s.o[1].act(); if(res){ delete asis.p[s.k]; return pasoAsis(); } for(const q of ps.slice(j)) delete asis.p[q.k]; if(s.k==='fn') asis.p={}; pasoAsis(); }; F.append(b); });
     h.append(F);
     if(!fin){ const L=el('div','lista'); let g=null; L.append(el('h3','q',ps[i].q)); for(const o of ps[i].o){ if(o.g&&o.g!==g){ const t3=el('h3'); t3.append(...rico(g=o.g)); L.append(t3); } L.append(opcion(o.t,o.s,o.act||(()=>{ asis.p[ps[i].k]=o.v; buzz(4); pasoAsis(); }))); } if(ps[i].o.length===0) L.append(el('p','empty','No hay columnas de números todavía.')); h.append(L); return; }
-    const R=resultado(), d=asis.p.dest, box=el('div','da'), p=el('div','pie'), ok=el('button','ok','Listo'), no=el('button','','Cancelar'); let mal='';
-    if(R.col){ const t=T(), r=t.rows.find(r=>dos(R.calc.fn,ope({col:R.calc.a.col,table:t.id,row:r.id},new Set()),ope(R.calc.b.num!=null?R.calc.b:{...R.calc.b,table:t.id,row:r.id},new Set())).n!=null); const x=r&&dos(R.calc.fn,ope({col:R.calc.a.col,table:t.id,row:r.id},new Set()),ope(R.calc.b.num!=null?R.calc.b:{...R.calc.b,table:t.id,row:r.id},new Set())); box.append(el('small','',r?'Por ejemplo, en '+nomFila(t,r.id):'Aún no hay filas con datos'),el('b','',x?plata(x.n,x.kind):'—')); }
+    const R=res?null:resultado(), d=asis.p.dest, box=el('div','da'), p=el('div','pie'), ok=el('button','ok',res?'Crear tabla':'Listo'), no=el('button','','Cancelar'); let mal='';
+    if(res){ const n=creaResumen(asis); data.tables.push(n); sincroniza(); box.append(el('small','','Quedará así')); for(const r of n.rows.slice(0,5)){ const d=el('div','mini'), x=texto(n,r.id,n.cols[0]); d.append(x.s?etiqueta(x.s):el('span','',x.t),el('span','',texto(n,r.id,n.cols[1]).t||'—')); box.append(d); } box.append(el('small','',n.rows.length>5?`Y ${n.rows.length-5} más. Se mantiene al día sola.`:n.rows.length?'Se mantiene al día sola.':'Ninguna fila lo cumple todavía.')); data.tables.pop(); }
+    else if(R.col){ const t=T(), r=t.rows.find(r=>enFila(R.calc,t,r.id).n!=null), x=r&&enFila(R.calc,t,r.id); box.append(el('small','',r?'Por ejemplo, en '+nomFila(t,r.id):'Aún no hay filas con datos'),el('b','',x?plata(x.n,x.kind):'—')); }
     else{ const x=calcula(R.calc,new Set([`${d.table}/${d.row}/${d.col}`])); if(x.err==='circulo') mal=ERR.circulo[1]; const ya=row(T(d.table),d.row)?.cells[d.col]; box.append(el('small','',mal?'Así no se puede':'Ahora mismo da'),el('b','',mal||(x.err?ERR[x.err]?.[0]||'—':x.n!=null?plata(x.n,x.kind):'Aún sin datos'))); if(x.err&&!mal) box.append(el('small','',ERR[x.err]?.[1]||'')); if(!mal) box.append(el('small','',ya?.v!=null&&ya.v!==''?'Sustituye lo que hay en esa casilla.':'Se actualiza solo cuando cambien los datos.')); }
     ok.disabled=!!mal; ok.onclick=()=>{ cierraHoja(true); const a=asis; asis=null; aplica(a,R,d); }; no.onclick=()=>cierraHoja(); p.append(no,ok); h.append(box,p); ok.focus({preventScroll:true});
   },()=>{ asis=null; draw(); });
 }
 function aplica(a,R,d){
+  if(!R){ change(()=>{ const t=creaResumen(a); data.tables.push(t); data.tab=t.id; sel=null; }); buzz(8); toast('Tabla creada. Puedes añadirle columnas tuyas.'); $('tablas').scrollTo({left:1e5}); return; }
   change(()=>{ const t=T(a.home);
-    if(R.col){ const c=col(t,a.para.col), b=R.calc.b.num!=null?NF.format(R.calc.b.num):col(t,R.calc.b.col).name, kb=R.calc.b.num!=null?'num':col(t,R.calc.b.col).kind, f=R.calc.fn, kind=f==='div'?(c.kind==='money'&&kb!=='money'?'money':'num'):(c.kind==='money'||kb==='money'?'money':'num'); let x=col(t,d);
-      if(!x){ x={id:uid(),name:`${c.name} ${{add:'+',sub:'−',mul:'×',div:'÷',mean:'y'}[f]} ${b}`,kind}; t.cols.splice(t.cols.indexOf(c)+1,0,x); } x.kind=kind; x.calc=R.calc; sel={t:'col',col:x.id}; }
+    if(R.col){ const c=col(t,a.para.col), q=R.calc.b, b=!q?'':q.num!=null?NF.format(q.num):col(t,q.col).name, kb=!q||q.num!=null?'num':col(t,q.col).kind, f=R.calc.fn, kind=f==='pct'?'num':f==='div'?(c.kind==='money'&&kb!=='money'?'money':'num'):(c.kind==='money'||kb==='money'?'money':'num'); let x=col(t,d);
+      if(!x){ x={id:uid(),name:f==='pct'?'% de '+c.name:`${c.name} ${{add:'+',sub:'−',mul:'×',div:'÷',mean:'y'}[f]} ${b}`,kind}; t.cols.splice(t.cols.indexOf(c)+1,0,x); } x.kind=kind; x.calc=R.calc; sel={t:'col',col:x.id}; }
     else{ const z=T(d.table), c=row(z,d.row).cells; c[d.col]={...(c[d.col]?.goal?{goal:c[d.col].goal}:{}),calc:R.calc,updated:Date.now()}; data.tab=d.table; sel={t:'cell',row:d.row,col:d.col}; } });
   (lienzo.querySelector('.sel'))?.scrollIntoView({block:'nearest',inline:'center'}); buzz(8);
 }
@@ -481,13 +622,13 @@ function aplica(a,R,d){
 const fecha=createDatePicker(app);
 function tema(){ const r=document.documentElement; if(V.tema!=='auto') r.dataset.theme=V.tema; }
 $('variantes').onclick=()=>hoja('Variantes para comparar',h=>{ const s=el('div','set'), g=(t,k,o,n)=>{ s.append(segmented(t,V[k],o,v=>{ V[k]=v; if(k==='tema'){ v==='auto'?delete document.documentElement.dataset.theme:tema(); } save(); draw(); }),el('p','',n)); };
-  g('Al filtrar, lo que no coincide','filtro',[['ocultar','Se oculta'],['atenuar','Se atenúa'],['mover','Baja']],'Para probarlo: toca la columna Categoría y luego Filtrar.');
+  g('Al filtrar, lo que no coincide','filtro',[['ocultar','Se oculta'],['atenuar','Se atenúa'],['mover','Baja']],'Para probarlo: toca la columna Categoría y luego Filtrar. Vale para cualquier condición.');
   g('Cómo se ve','vista',[['tabla','Tabla'],['fichas','Fichas']],'En tabla, la primera columna se queda fija al deslizar.');
   g('Al añadir una fila','alta',[['ficha','Abre una ficha'],['tabla','Escribe en la tabla']],'');
   g('Modo','tema',[['auto','Auto'],['light','Claro'],['dark','Oscuro'],['vela','Vela']],'');
-  s.append(el('h3','','Datos de ejemplo'),action('Volver a empezar','Recupera las tablas del principio',()=>{ cierraHoja(); change(()=>{ data=ejemplo(); sel=null; }); toast('Datos de ejemplo restaurados.',()=>step(undo,redo)); })); h.append(s); });
+  s.append(el('h3','','Datos de ejemplo'),action('Volver a empezar','Recupera las tablas del principio',()=>{ cierraHoja(); empieza(); toast('Datos de ejemplo restaurados.',()=>step(undo,redo)); })); h.append(s); });
 $('deshacer').onclick=()=>step(undo,redo); $('rehacer').onclick=()=>step(redo,undo);
-$('titulo').onclick=()=>openMenu([['Cambiar nombre',()=>pide('Nombre de la tabla','Nombre',T().title,n=>change(()=>{ T().title=n; }))],['Añadir fila',()=>altaFila(T())],['Añadir columna',()=>nuevaCol(T())],['Borrar tabla',()=>{ if(data.tables.length<2) return toast('Es la única tabla.'); change(()=>{ data.tables=data.tables.filter(x=>x.id!==data.tab); data.tab=data.tables[0].id; sel=null; }); toast('Tabla borrada.',()=>step(undo,redo)); }]],$('titulo'),app);
+$('titulo').onclick=()=>openMenu([['Cambiar nombre',()=>pide('Nombre de la tabla','Nombre',T().title,n=>change(()=>{ T().title=n; }))],...(T().resumen?[]:[['Añadir fila',()=>altaFila(T())],['Resumir por…',()=>resume(T())]]),['Filtrar…',()=>filtra(T())],['Añadir columna',()=>nuevaCol(T())],['Borrar tabla',()=>{ if(data.tables.length<2) return toast('Es la única tabla.'); change(()=>{ data.tables=data.tables.filter(x=>x.id!==data.tab); data.tab=data.tables[0].id; sel=null; }); toast('Tabla borrada.',()=>step(undo,redo)); }]],$('titulo'),app);
 $('buscar').onclick=()=>{ const c=$('cajaBuscar'); c.hidden=!c.hidden; query=$('q').value=''; draw(); if(!c.hidden) $('q').focus(); };
 $('q').oninput=e=>{ query=e.target.value.trim(); draw(); };
 addEventListener('keydown',e=>{
@@ -498,11 +639,13 @@ addEventListener('keydown',e=>{
   if(mod||e.altKey||e.target.closest?.('button')) return;
   const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],Tab:sel?.t==='cell'?[e.shiftKey?-1:1,0]:null}[k]; if(m){ e.preventDefault(); return anda(...m); }
   if(sel?.t!=='cell') return; const t=T(), r=row(t,sel.row), c=col(t,sel.col);
-  if(k==='Enter'){ e.preventDefault(); edita(); } else if((k==='Delete'||k==='Backspace')&&!c.calc&&r.cells[c.id]) change(()=>{ r.cells[c.id]={updated:Date.now()}; });
-  else if(k.length===1&&k!==' '&&sel.row!=='foot'&&!c.calc&&!r.cells[c.id]?.calc&&!['state','date'].includes(c.kind)){ e.preventDefault(); edita(k); }
+  if(k==='Enter'){ e.preventDefault(); edita(); } else if((k==='Delete'||k==='Backspace')&&!fijo(c)&&r.cells[c.id]) change(()=>{ r.cells[c.id]={updated:Date.now()}; });
+  else if(k.length===1&&k!==' '&&sel.row!=='foot'&&!fijo(c)&&!r.cells[c.id]?.calc&&!['state','date'].includes(c.kind)){ e.preventDefault(); edita(k); }
 });
 const vv=window.visualViewport; vv?.addEventListener('resize',()=>{ const tapa=vv.scale<1.05&&document.documentElement.clientHeight-vv.height>120; app.style.height=tapa?vv.height+'px':''; if(tapa) scrollTo(0,0); });
-tema(); draw();
+tema(); sincroniza(); draw();
+function empieza(){ change(()=>{ data=ejemplo(); sel=null; }); }
+if(viejo){ save(); toast('Hay funciones nuevas: condiciones, resumir, ordenar y agrupar.',empieza,'Ver ejemplos'); }
 window.__matrix={leer,get:()=>data,texto:(t,r,c)=>texto(T(t),r,col(T(t),c)).t};
 </script>
 </body>
