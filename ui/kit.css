@@ -1,0 +1,80 @@
+/* Piezas comunes de la suite. Necesita tokens.css. Muestra: ui/demo.html */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;transition:background-color .6s}
+::selection{background:var(--accent-soft)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input{font:inherit;color:inherit;background:none;border:0;padding:0;outline:0;border-radius:0}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Botón de icono ---------- */
+.icon-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;color:var(--muted);flex:none;transition:background-color .2s,color .2s,opacity .2s}
+.icon-btn:hover{background:var(--accent-soft);color:var(--ink)}
+
+/* ---------- Aviso ---------- */
+#toast{position:absolute;z-index:12;left:50%;bottom:18px;translate:-50% 12px;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px);padding:8px 8px 8px 18px;min-height:48px;
+  border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);font-size:13.5px;opacity:0;visibility:hidden;transition:opacity .35s,translate .5s var(--ease),visibility 0s .35s}
+#toast.show{opacity:1;visibility:visible;translate:-50% 0;transition:opacity .35s,translate .5s var(--ease),visibility 0s}
+#toast button{height:34px;padding:0 12px;border-radius:11px;font-weight:600;color:var(--accent);flex:none}
+
+/* ---------- Controles de ajustes ---------- */
+.set{padding:0 8px 8px}
+.set h3{margin:20px 6px 8px;font:600 11.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.set h3:first-child{margin-top:8px}
+.seg{display:flex;gap:3px;padding:3px;border-radius:15px;background:var(--accent-soft)}
+.seg button{flex:1;min-width:0;min-height:42px;padding:0 4px;border-radius:12px;font-size:13.5px;color:var(--muted);transition:background-color .25s,color .25s,box-shadow .25s}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:6px 8px 6px 10px;border-radius:14px;text-align:left;font-size:14.5px;transition:background-color .2s}
+.sw:hover{background:var(--accent-soft)}
+.sw small{display:block;margin-top:1px;color:var(--muted);font-size:12px;line-height:1.35}
+.sw i{flex:none;position:relative;width:42px;height:26px;border-radius:13px;background:var(--line);transition:background-color .3s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .35s var(--ease)}
+.sw[aria-checked="true"] i{background:var(--accent)}
+.sw[aria-checked="true"] i::after{transform:translateX(16px)}
+
+/* ---------- Menú flotante ---------- */
+.nmenu{position:absolute;z-index:4;min-width:208px;padding:6px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+@supports (corner-shape:squircle){.nmenu{corner-shape:squircle;border-radius:26px}}
+.nmenu button{display:flex;align-items:center;width:100%;height:42px;padding:0 14px;border-radius:12px;font-size:14.5px;text-align:left;transition:background-color .2s}
+.nmenu button:hover,.nmenu button:focus-visible{background:var(--accent-soft)}
+
+/* ---------- Selector de fecha y hora ---------- */
+#dp{position:absolute;inset:0;z-index:11;display:grid;place-items:center;padding:16px;background:var(--scrim);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+#dp.show{opacity:1;visibility:visible;transition:opacity .35s,visibility 0s}
+.dp-box{width:min(344px,100%);padding:14px;border-radius:26px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transform:translateY(14px) scale(.97);transition:transform .5s var(--ease)}
+#dp.show .dp-box{transform:none}
+@supports (corner-shape:squircle){.dp-box{corner-shape:squircle;border-radius:40px}}
+.dp-head{display:flex;align-items:center;justify-content:space-between}
+.dp-m{font:600 17px/1 var(--serif);text-transform:capitalize}
+.dp-wd,.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dp-wd{margin:8px 0 4px;font-size:11.5px;color:var(--muted)}
+.dp-grid button{aspect-ratio:1;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
+.dp-grid button:hover{background:var(--accent-soft)}
+.dp-grid button.out{color:var(--faint)}
+.dp-grid button.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dp-grid button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.dp-time{display:flex;align-items:center;justify-content:space-between;margin:10px 4px 8px;font-size:14px;color:var(--muted)}
+.dp-act{display:flex;gap:8px;justify-content:flex-end}
+.dp-act button{height:42px;padding:0 18px;border-radius:14px;font-weight:600}
+.dp-ok{background:var(--accent);color:var(--on-accent)}.dp-clear{color:var(--muted)}
+.dp-tv{display:flex;align-items:center;gap:6px}
+.dp-tv .tc{display:flex;flex-direction:column;align-items:center}
+.dp-tv .tc b{min-width:30px;text-align:center;font:600 20px/1 var(--serif);font-variant-numeric:tabular-nums;color:var(--ink)}
+.dp-tv .tc button,.dp-tv .tx{width:34px;height:24px;display:grid;place-items:center;border-radius:9px;color:var(--muted);transition:background-color .2s,color .2s}
+.dp-tv .tx{height:34px;width:30px}
+.dp-tv .tc button:hover,.dp-tv .tx:hover{background:var(--accent-soft);color:var(--ink)}
+.dp-tv>i{font:600 20px/1 var(--serif);font-style:normal;color:var(--muted)}
+.dp-tv .tadd{height:36px;padding:0 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:13.5px}
+.dp-tv .seg button{min-height:32px;padding:0 8px;font-size:12.5px}
+.dp-tv svg{width:16px;height:16px}
+
+/* ---------- Insignia de vencimiento ---------- */
+.due{--dc:var(--d-g);display:inline-flex;align-items:center;gap:4px;flex:none;height:22px;padding:0 8px 0 6px;border-radius:11px;font:600 12px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--dc);background:color-mix(in srgb,var(--dc) 18%,transparent);border:1px solid color-mix(in srgb,var(--dc) 38%,transparent)}
+.due svg{width:13px;height:13px;stroke-width:1.9}
+.due.dy{--dc:var(--d-y)}.due.dr{--dc:var(--d-r)}.due.dn{--dc:var(--muted)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-property:opacity,visibility,color,background-color,border-color!important;animation:none!important}
+}

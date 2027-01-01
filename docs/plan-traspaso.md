@@ -25,15 +25,17 @@ Una suite sencilla de apps, de uso **personal y para dos personas** (el usuario 
 ## 3. Estado actual del código
 
 ```
-index.html              cáscara (176 líneas)
-sw.js                   service worker; cachea todos los módulos (versión aurea-shell-v13)
-core/                   cloud.js (puente sin dependencias), sync.js (Firebase), storage.js,
-                        sanitize.js (clean, cleanCards, cleanGone, extras), merge.js,
-                        versions.js, state.js
-ui/                     estilos.css (tokens y piezas), theme.js, toast.js, haptics.js
-apps/stylus/            main.js (609), board.js, editor.js, format.js, context.js, due.js,
-                        panel.js, remote.js, backup.js, speller.js, text.js, icons.js
-docs/                   contrato-datos.md, plan-traspaso.md
+index.html              cáscara
+sw.js                   service worker; su lista SHELL debe incluir todos los módulos (lo comprueba tests/cascara.cjs)
+core/                   cloud.js (puente sin dependencias), sync.js (Firebase), storage.js, state.js,
+                        sanitize.js, format.js (v1 → v2, leer y subir), merge.js (fusión por partes),
+                        types.js (registro), links.js, search.js, text.js, versions.js
+ui/                     tokens.css, kit.css, estilos.css (solo Stylus), demo.html (muestra del kit),
+                        dom.js, motion.js, layer.js, menu.js, controls.js, datepicker.js, due.js,
+                        theme.js, toast.js, haptics.js
+apps/stylus/            main.js, types.js (lo que declara al resto), board.js, editor.js, format.js, context.js,
+                        due.js, panel.js, remote.js, backup.js, speller.js, icons.js
+docs/                   contrato-datos.md, plan-traspaso.md, comprobacion-manual.md
 tests/                  *.cjs (Playwright + Chromium, sin red)
 ```
 
@@ -46,14 +48,14 @@ tests/                  *.cjs (Playwright + Chromium, sin red)
 - **Casillas del tablero** se marcan sin abrir el editor.
 - Menú contextual con Seleccionar y Seleccionar todo.
 
-**Pruebas** (`npm test`; cada una se puede correr con `node tests/<nombre>.cjs .`): `smoke`, `board`, `remote`, `editor`, `editor-extra`, `sync` (Firebase simulado), `seleccion`, `resaltar`. Además `tests/undef.cjs` busca nombres sin definir. **Todas pasan, pero solo en Chromium simulado y sin red.** No hay prueba automática de las asas de selección ni del teclado en pantalla.
+**Pruebas** (`npm test` las corre todas; cada una, con `node tests/<nombre>.cjs .`): `smoke`, `board`, `remote`, `editor`, `editor-extra`, `sync` (Firebase simulado), `seleccion`, `resaltar`, `fusion`, `formato` (migración, vínculos, búsqueda, importar), `kit` y `cascara`. Además `tests/undef.cjs` busca nombres sin definir. **Todas pasan, pero solo en Chromium simulado y sin red.** No hay prueba automática de las asas de selección ni del teclado en pantalla.
 
 ## 4. Lo que falta verificar
 
 - **En un teléfono real:** la barra de selección (no salía en móvil; se corrigió, sin ver funcionar), las casillas del tablero y Resaltar (¿se distingue la punta del icono a tamaño real? ¿cabe la barra en pantallas estrechas? ocupa ~328 px).
 - La sincronización con Firebase real ya se probó con dos dispositivos y funciona. Lo posterior (campos desconocidos, resaltado, casillas) no.
-- `npm install && npm run lint`: ESLint está configurado y **nunca se ha corrido**.
-- Correr todo contra el repositorio real del usuario: la carpeta de trabajo de las sesiones anteriores se reiniciaba y el proyecto se reconstruyó a partir de paquetes.
+- **El formato v2 con Firebase real y dos dispositivos.** Si las reglas de Firestore solo admiten ciertos campos, rechazarían los nuevos (`type`, `v`, `links`): las reglas no están en el repositorio.
+- La lista completa está en `docs/comprobacion-manual.md`.
 
 ## 5. Decisiones de producto tomadas
 
@@ -75,9 +77,9 @@ tests/                  *.cjs (Playwright + Chromium, sin red)
 
 ## 6. Fases (estado y lo que sigue)
 
-- **Fase 0** (preparar el terreno): hecha en lo esencial. Falta exportación de seguridad de los datos reales antes de tocar almacenamiento y una **lista de comprobación manual** escrita (crear nota, editar, tablero, mover tarjetas, borrar y deshacer, papelera, importar y exportar, sesión, cambio de tema, sin conexión, **selección y resaltado en móvil**).
+- **Fase 0** (preparar el terreno): hecha en lo esencial. La lista de comprobación está en `docs/comprobacion-manual.md`. Falta que el usuario exporte una copia de sus datos reales antes de publicar la v2.
 - **Fase 1:** cerrada.
-- **Fase 2** (núcleo y contrato): paso 1 hecho. Siguen los pasos 2 a 6 del contrato. Primero se **actualiza y aprueba el contrato** (este cambio), y solo después se programa.
+- **Fase 2** (núcleo y contrato): los seis pasos están hechos en el código; falta la comprobación en dispositivos reales.
 - **Fase 3** (adjuntos): imágenes fuera del HTML (base64 → huella en IndexedDB + Firebase Storage), con reglas de Storage, migración reversible y exportación previa.
 - **Fase 4** (Home): cáscara con rutas `#/…`, vistas Hoy, Agenda y Calendario, búsqueda global, vínculos visibles, papelera y avisos comunes, un solo `sw.js`, prueba como PWA y sin conexión.
 - **Fase 5** (Matrix): **antes de programar, un prototipo de interfaz** en un solo archivo, con datos de mentira y la misma forma que el contrato. Resuelve: tipo de columna, alta de filas en móvil, tabla grande en teléfono, totales, filtro.
@@ -114,7 +116,3 @@ tests/                  *.cjs (Playwright + Chromium, sin red)
 6. Iconos definitivos y cómo renombrar la app instalada (Home, Stylus).
 7. ¿Se quiere algún día un `.exe`? Camino probable: instalar desde el navegador, o Tauri. Exige incluir las dependencias en local y resolver el inicio de sesión con Google fuera de ventanas incrustadas.
 8. ¿Se publicará la suite? Si es así, comprobar que los nombres no choquen con otros productos.
-
-## 10. Primer mensaje sugerido para la sesión nueva
-
-> Lee `docs/plan-traspaso.md` y `docs/contrato-datos.md`. No cambies código todavía. Corre `npm install`, `npm test` y `npm run lint`, dime qué falla y qué falta, y propón la lista de comprobación manual de la Fase 0. Después seguimos con el paso 2 de la Fase 2 cuando yo lo apruebe.

@@ -5,13 +5,16 @@ import { toast } from '../../ui/toast.js';
 import { buzz } from '../../ui/haptics.js';
 import { st, saveSt } from '../../ui/theme.js';
 import { el } from '../../ui/dom.js';
+import { action, segmented, toggle } from '../../ui/controls.js';
+import { closeLayer } from '../../ui/layer.js';
+import { closeMenu, openMenu } from '../../ui/menu.js';
 import { search } from '../../core/search.js';
 import { typeOf } from '../../core/types.js';
 import { GEAR_SVG, ICON_TRASH, ICON_PIN, ICON_DOTS } from './icons.js';
 export function createPanel(env){
-const { $, app, welcome, titleScreen, editorScreen, editor, menuBtn, panel, list, homeBtn, readBtn, readFind, calm, markPurged, persist, applySt, alive, trashed, show, closeLayer, newDraft, showMenu, inEditor, capture, restore, swap, exitRow, closeNmenu, openNmenu, vers, saveVers, snapshot, drawHistory, closeFind, boardScreen, boardBack, ICON_BOARD, popMenu, newBoard, openBoard, hideCaret, hideTool, openNote, backup, dueOf } = env;
+const { $, app, welcome, titleScreen, editorScreen, editor, menuBtn, panel, list, homeBtn, readBtn, readFind, calm, markPurged, persist, applySt, alive, trashed, show, newDraft, showMenu, inEditor, capture, restore, swap, exitRow, openNmenu, vers, saveVers, snapshot, drawHistory, closeFind, boardScreen, boardBack, ICON_BOARD, newBoard, openBoard, hideCaret, hideTool, openNote, backup, dueOf } = env;
 /* ================= Panel ================= */
-let ptab='note', quietOpen=false, drawerPrepped=false, query=''; S.panelLayer=null; S.inTrash=false; S.inSet=false; S.hist=null; S.nmenu=null; S.returnTo=null;
+let ptab='note', quietOpen=false, drawerPrepped=false, query=''; S.panelLayer=null; S.inTrash=false; S.inSet=false; S.hist=null; S.returnTo=null;
 function prepList(){ S.inTrash=false; S.inSet=false; S.hist=null; query=''; $('search').value=''; ptab=(S.screen===boardScreen||S.current?.kind==='card')?'board':'note'; drawList(); drawerPrepped=true; }
 function openPanel(fromDrag){
   const drag = fromDrag===true; if(drag) buzz(4);   /* abierto con el gesto: la lista ya se dibujó y lo pesado espera a que termine la animación */
@@ -30,7 +33,7 @@ function openPanel(fromDrag){
 }
 function closePanel(giveBack){
   if(!app.classList.contains('panel-open')) return;
-  closeNmenu(); S.panelLayer?.destroy(); S.panelLayer=null;
+  closeMenu(); S.panelLayer?.destroy(); S.panelLayer=null;
   app.classList.remove('panel-open'); panel.inert=true; menuBtn.setAttribute('aria-expanded','false');
   menuBtn.inert=false; boardBack.inert=false; homeBtn.inert=false; readBtn.inert=false; readFind.inert=false; S.screen.inert=false; panel.style.transform='';
   if(giveBack && S.returnTo && S.screen===editorScreen){ if(S.lastPointer!=='touch') editor.focus({preventScroll:true}); restore(S.returnTo.sel); }   /* en táctil el teclado vuelve al tocar el cuerpo */
@@ -58,7 +61,7 @@ function drawList(){
     if(S.inSet){ const g=el('i','gear'); g.setAttribute('aria-hidden','true'); g.innerHTML=GEAR_SVG; pn.prepend(g); } }
   $('newBtn').hidden=sub; $('todayBtn').hidden=sub; $('searchBox').hidden=sub; $('trashBack').hidden=!sub; $('panelFoot').hidden=sub;
   $('trashLabel').textContent=trashed().length?`Papelera (${trashed().length})`:'Papelera';
-  closeNmenu(); list.replaceChildren();
+  closeMenu(); list.replaceChildren();
   if(S.inSet) return drawSettings();
   if(S.hist) return drawHistory();
   if(!notes.length){ list.append(el('p','empty',S.inTrash?'La papelera está vacía.':q?'Sin resultados.':'Aquí aparecerán tus notas.')); return; }
@@ -118,7 +121,7 @@ function doRemove(n){
 menuBtn.addEventListener('click', openPanel);
 $('closeBtn').addEventListener('click', ()=>closePanel(true));
 $('scrim').addEventListener('click', ()=>closePanel(true));
-$('newBtn').addEventListener('click', e=>popMenu([['Nota',()=>{ S.returnTo=null; closePanel(false); newDraft(); }],['Tablero',newBoard]],e.currentTarget,panel));
+$('newBtn').addEventListener('click', e=>openMenu([['Nota',()=>{ S.returnTo=null; closePanel(false); newDraft(); }],['Tablero',newBoard]],e.currentTarget,panel));
 $('trashToggle').addEventListener('click', ()=>swap(()=>{ S.inTrash=true; drawList(); }));
 $('trashBack').addEventListener('click', ()=>swap(()=>{ S.inTrash=false; S.inSet=false; S.hist=null; drawList(); },-1));
 $('setToggle').addEventListener('click', ()=>{
@@ -133,23 +136,9 @@ $('search').addEventListener('keydown', e=>{ if(e.key==='Escape' && e.target.val
 /* ---------- Ajustes (vista del panel) ---------- */
 function drawSettings(){
   const box=el('div','set');
-  const seg=(title,key,opts)=>{
-    const w=el('div'), g=el('div','seg'); w.append(el('h3','',title)); g.setAttribute('role','group'); g.setAttribute('aria-label',title);
-    for(const [v,label,css,name] of opts){
-      const b=el('button','',label); if(css) b.style.cssText=css; if(name) b.setAttribute('aria-label',name);
-      b.setAttribute('aria-pressed',st[key]===v);
-      b.onclick=()=>{ st[key]=v; saveSt(); applySt(); [...g.children].forEach((c,i)=>c.setAttribute('aria-pressed',opts[i][0]===v)); };
-      g.append(b);
-    }
-    w.append(g); return w;
-  };
-  const sw=(label,hint,key)=>{
-    const b=el('button','sw'), t=el('span'); t.append(label,el('small','',hint)); b.append(t,el('i'));
-    b.setAttribute('role','switch'); b.setAttribute('aria-checked',st[key]);
-    b.onclick=()=>{ st[key]=!st[key]; b.setAttribute('aria-checked',st[key]); saveSt(); applySt(); };
-    return b;
-  };
-    const act=(label,hint,fn)=>{ const b=el('button','sw'), t=el('span'); t.append(label,el('small','',hint)); b.append(t); b.onclick=fn; return b; };
+  const set=key=>v=>{ st[key]=v; saveSt(); applySt(); };
+  const seg=(title,key,opts)=>segmented(title,st[key],opts,set(key));
+  const sw=(label,hint,key)=>toggle(label,hint,!!st[key],set(key));
   /* ---- 3.2 · Botones de Google ---- */
   const cloudBtn = el('button', 'cloud-btn'); cloudBtn.innerHTML='<svg viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>'; cloudBtn.append(el('span','',cloud?.user ? (cloud.user.email||'Google') : 'Conectar con Google'));
   cloudBtn.title = cloud?.user ? 'Sincronizar ahora' : 'Conectar con Google';
@@ -177,11 +166,11 @@ function drawSettings(){
     sw('Corrector ortográfico','Subraya errores (español de Colombia y México)','spell'),
     seg('Al abrir','start',[['last','Última nota'],['new','Nota nueva']]),
     el('h3','','Copias'),
-    act('Exportar todas las notas', st.lastBackup?`Última copia: ${when(st.lastBackup)}`:'Descarga un archivo .json con todo', backup.exportAll),
-    act('Importar una copia','Añade o actualiza notas desde un archivo .json',backup.pick),
-    act('Exportar la copia anterior','Tus notas como estaban antes del cambio de formato',backup.exportOld),
-    act('Exportar esta nota (.md)','Como Markdown',()=>{ if(!S.current) return toast('Abre una nota primero.'); backup.exportNote(); }),
-    act('Guardar esta nota como PDF','Abre el diálogo de impresión',()=>{ if(!S.current) return toast('Abre una nota primero.'); closePanel(false); backup.exportPdf(); }),
+    action('Exportar todas las notas', st.lastBackup?`Última copia: ${when(st.lastBackup)}`:'Descarga un archivo .json con todo', backup.exportAll),
+    action('Importar una copia','Añade o actualiza notas desde un archivo .json',backup.pick),
+    action('Exportar la copia anterior','Tus notas como estaban antes del cambio de formato',backup.exportOld),
+    action('Exportar esta nota (.md)','Como Markdown',()=>{ if(!S.current) return toast('Abre una nota primero.'); backup.exportNote(); }),
+    action('Guardar esta nota como PDF','Abre el diálogo de impresión',()=>{ if(!S.current) return toast('Abre una nota primero.'); closePanel(false); backup.exportPdf(); }),
     el('p','note-local',backup.usageText())
   );
   list.append(box);

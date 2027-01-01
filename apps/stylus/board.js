@@ -4,6 +4,8 @@
 import { S } from '../../core/state.js';
 import { upgrade } from '../../core/format.js';
 import { el } from '../../ui/dom.js';
+import { closeLayer } from '../../ui/layer.js';
+import { closeMenu, openMenu } from '../../ui/menu.js';
 import { plain } from '../../core/text.js';
 import { ICON_DOTS } from './icons.js';
 import { clean, COLORS, SHAPES, uid } from '../../core/sanitize.js';
@@ -12,7 +14,7 @@ import { buzz } from '../../ui/haptics.js';
 import { toast } from '../../ui/toast.js';
 
 export function createBoard(d){
-const { $, app, editor, editorScreen, calm, EASE, cardSig, CARD_KEYS, persist, closeNmenu, outsideMenu, setReading, show, showMenu, openNote, focusEnd, closeLayer, placeCaret, rest, touch, closeFind, hideTool, hideCaret, fileToURL, saveSoon } = d;
+const { $, app, editor, editorScreen, calm, EASE, cardSig, CARD_KEYS, persist, setReading, show, showMenu, openNote, focusEnd, placeCaret, rest, touch, closeFind, hideTool, hideCaret, fileToURL, saveSoon } = d;
 const boardScreen=$('boardScreen'), bView=$('bView'), bCanvas=$('bCanvas'), bTitle=$('bTitle'), bMag=$('bMag'), gX=$('gX'), gY=$('gY'), boardBack=$('boardBack');
 const CNAME=['Papel','Arena','Terracota','Rosa','Salvia','Menta','Cielo','Lavanda'], SNAME=['Lisa','Tarea','Pestaña'];
 const ICON_BOARD='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="6" height="8" rx="1.5"/><rect x="11" y="3" width="6" height="5" rx="1.5"/><rect x="11" y="10" width="6" height="7" rx="1.5"/><rect x="3" y="13" width="6" height="4" rx="1.5"/></svg>';
@@ -50,16 +52,6 @@ const firstLine=c=>plain(c.html).split(' · ')[0];
 /* ---- Fusión por tarjeta ----
    Cada tarjeta lleva su sello `updated`; las borradas dejan una «lápida» en board.gone ({id: instante}).
    Así dos dispositivos que editan tarjetas distintas del mismo tablero se suman en vez de pisarse. */
-function popMenu(items,btn,host,right){   /* menú flotante genérico; items: [texto,acción,desactivado] o nodos */
-  closeNmenu(); const m=el('div','nmenu'); m.setAttribute('role','menu');
-  for(const it of items){ if(it instanceof Node){ m.append(it); continue; } const b=el('button','',it[0]); b.disabled=!!it[2]; b.onclick=()=>{ closeNmenu(); it[1](); }; m.append(b); }
-  host.append(m);
-  const hr=host.getBoundingClientRect(), br=btn.getBoundingClientRect(), h=m.offsetHeight, w=m.offsetWidth;
-  m.style.left=Math.max(8,Math.min(right?br.right-hr.left-w:br.left-hr.left,hr.width-w-8))+'px';
-  let top=br.bottom-hr.top+4; if(top+h>hr.height-8) top=Math.max(8,br.top-hr.top-h-4); m.style.top=top+'px'; m.style.transformOrigin=right?'top right':'top left';
-  if(!calm.matches) m.animate([{opacity:0,transform:'scale(.94) translateY(-4px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});
-  S.nmenu=m; setTimeout(()=>document.addEventListener('pointerdown',outsideMenu,true));
-}
 function newBoard(){
   const now=Date.now(), b=upgrade({id:uid(),kind:'board',title:'Tablero',html:'',created:now,updated:now,deleted:null,cards:[]});
   S.data.notes.push(b); persist(b); S.returnTo=null; d.pnl.closePanel(false); openBoard(b);
@@ -205,7 +197,7 @@ function cloneDrag(src,c){   /* la copia nace bajo el original, se «levanta» c
 bCanvas.addEventListener('pointerdown',e=>{
   if(e.target.closest('#bMag')) return;
   const el_=e.target.closest('.card'); if(!el_){
-    const keep=e.shiftKey?[...sels]:[]; select(null); closeNmenu(); setReframe(null);
+    const keep=e.shiftKey?[...sels]:[]; select(null); closeMenu(); setReframe(null);
     if(e.pointerType==='mouse'&&e.button===0&&!d.reading()){
       const r=bCanvas.getBoundingClientRect(), x=(e.clientX-r.left)/bZ, y=(e.clientY-r.top)/bZ;
       mq={id:e.pointerId,x0:x,y0:y,vx:x,vy:y,tx:x,ty:y,keep,key:''}; bCanvas.setPointerCapture(e.pointerId); tickMq();
@@ -214,7 +206,7 @@ bCanvas.addEventListener('pointerdown',e=>{
   }
   const c=cardOf(el_);
   if(c&&!d.reading()&&e.pointerType==='mouse'&&e.button===0&&(e.ctrlKey||e.metaKey)&&e.shiftKey){   /* Ctrl + Mayús + clic: suma o resta esa tarjeta */
-    const n=new Set(sels); n.has(c)?n.delete(c):n.add(c); setSel([...n]); closeNmenu(); setReframe(null); e.preventDefault(); return;
+    const n=new Set(sels); n.has(c)?n.delete(c):n.add(c); setSel([...n]); closeMenu(); setReframe(null); e.preventDefault(); return;
   }
   const wasSel=!!c&&sels.has(c); downSel=wasSel;
   if(sels.has(c)&&sels.size>1) sel=c; else select(c); if(d.reading()||!c) return;
@@ -223,7 +215,7 @@ bCanvas.addEventListener('pointerdown',e=>{
   if(reframe&&reframe!==c) setReframe(null);
   const pim=!mode&&e.target.closest('.c-img img');
   if(pim&&(e.pointerType==='mouse'||reframe===c)&&c.imgFit!=='contain'&&!e.altKey) return startPan(e,c,pim);   /* arrastrar la imagen = encuadrarla */
-  if(!mode) return; closeNmenu();
+  if(!mode) return; closeMenu();
   let src=sels.has(c)?[...sels]:[c], el2=el_, c2=c;
   if(e.altKey&&mode==='drag') ({src,el2,c2}=cloneDrag(src,c));   /* Alt: se arrastra una copia; con Mayús además se ancla */
   gest={body:lzDrag&&mode==='drag'&&!e.target.closest('.c-head'),lock:coarse.matches&&mode==='rsz'&&!!c.img&&!plain(c.html),mode,c:c2,id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,ox:c.x,oy:c.y,ow:c.w,oh:c.h,sx:bView.scrollLeft,sy:bView.scrollTop,moved:false,shift:e.shiftKey,alt:e.altKey&&mode==='rsz'&&e.pointerType==='mouse',items:src.map(o=>({o,ox:o.x,oy:o.y,vx:o.x,vy:o.y,tx:o.x,ty:o.y}))};
@@ -295,7 +287,7 @@ bCanvas.addEventListener('keydown',e=>{
     clearTimeout(keyT); keyT=setTimeout(()=>{ S.board.updated=Date.now(); persist(); },400);
   }
 });
-bView.addEventListener('scroll',()=>closeNmenu(),{passive:true});
+bView.addEventListener('scroll',()=>closeMenu(),{passive:true});
 
 let reframe=null;
 function setReframe(c){
@@ -400,7 +392,7 @@ function openCardMenu(c,btn){
     if(!cv) items.push(['Reencuadrar imagen',()=>setReframe(c)]);
     items.push(['Quitar imagen',()=>{ c.img=null; c.iar=null; if(reframe===c) setReframe(null); paintCard(c); persist(c); }]); }
   items.push([c.due?'Cambiar fecha límite':'Fecha límite',()=>d.due.openDue(c,()=>{ paintCard(c); persist(c); })],['Duplicar',()=>dupCard(c)],['Borrar',()=>delCard(c)]);
-  popMenu(items,btn,boardScreen,true);
+  openMenu(items,btn,boardScreen,true);
 }
 const imgIn=document.createElement('input'); imgIn.type='file'; imgIn.accept='image/*'; imgIn.hidden=true; app.append(imgIn); let imgFor=null;
 imgIn.addEventListener('change',()=>{ const f=imgIn.files[0], c=imgFor; imgFor=null; imgIn.value=''; if(f&&c) setCardImg(c,f); });
@@ -448,10 +440,10 @@ const imgAR=u=>new Promise(ok=>{ const i=new Image(); i.onload=()=>ok(i.naturalW
 const imgNew=document.createElement('input'); imgNew.type='file'; imgNew.accept='image/*'; imgNew.hidden=true; app.append(imgNew); let newAt=null;
 imgNew.addEventListener('change',()=>{ const f=imgNew.files[0], p=newAt; newAt=null; imgNew.value=''; if(f&&isImg(f)) setCardImg(addCard(p?.[0],p?.[1]),f); });
 const addImgCard=(x,y)=>{ newAt=[x,y]; imgNew.click(); };
-$('bAdd').addEventListener('click',()=>popMenu([['Tarjeta vacía',()=>addCard()],['Tarjeta con imagen',()=>addImgCard()]],$('bAdd'),boardScreen));
+$('bAdd').addEventListener('click',()=>openMenu([['Tarjeta vacía',()=>addCard()],['Tarjeta con imagen',()=>addImgCard()]],$('bAdd'),boardScreen));
 $('bIndex').addEventListener('click',e=>{
   const tabs=S.board.cards.filter(c=>c.shape==='tab');
-  popMenu(tabs.length?tabs.map(c=>[firstLine(c)||'Sin título',()=>{ select(c); bView.scrollTo({left:Math.max(0,(c.x-80)*bZ),top:Math.max(0,(c.y-120)*bZ),behavior:calm.matches?'auto':'smooth'}); }]):[['Aún no hay pestañas',()=>{},true]],e.currentTarget,boardScreen);
+  openMenu(tabs.length?tabs.map(c=>[firstLine(c)||'Sin título',()=>{ select(c); bView.scrollTo({left:Math.max(0,(c.x-80)*bZ),top:Math.max(0,(c.y-120)*bZ),behavior:calm.matches?'auto':'smooth'}); }]):[['Aún no hay pestañas',()=>{},true]],e.currentTarget,boardScreen);
 });
 bTitle.addEventListener('input',()=>{ if(S.board){ S.board.title=bTitle.value; S.board.updated=Date.now(); saveSoon(); } });
 bTitle.addEventListener('blur',()=>{ if(S.board&&!bTitle.value.trim()){ S.board.title=bTitle.value='Tablero'; saveSoon(); } });
@@ -500,7 +492,7 @@ function pinchTick(){   /* el zoom y el punto de anclaje persiguen al gesto con 
 function pinchEnd(){ if(pz) pz.end=true; }
 bView.addEventListener('touchstart',e=>{
   if(e.touches.length!==2){ if(e.touches.length>2) pinchEnd(); return; }
-  endGest(); if(d.pnl.dr.mode) d.pnl.drEnd(true); closeNmenu(); cancelAnimationFrame(zT); movedAt=performance.now();   /* que un dedo cerca del borde no abra el panel */
+  endGest(); if(d.pnl.dr.mode) d.pnl.drEnd(true); closeMenu(); cancelAnimationFrame(zT); movedAt=performance.now();   /* que un dedo cerca del borde no abra el panel */
   const r=bView.getBoundingClientRect(), [mx,my]=tMid(e.touches);
   pz={d:tDist(e.touches), z:bZ, tz:bZ, px:(bView.scrollLeft+mx-r.left)/bZ, py:(bView.scrollTop+my-r.top)/bZ, mx,my,cx:mx,cy:my,end:false};
   if(!pzLoop) pzLoop=requestAnimationFrame(pinchTick);
@@ -532,5 +524,5 @@ function refreshBoardCards(old){   /* sin reiniciar el zoom ni el desplazamiento
   if(!bApplying&&bHist&&bHist.id===S.board.id) bHist.st[bHist.i]=bSnap();   /* lo que llega de la nube no se deshace */
 }
 
-return { boardScreen, bView, bCanvas, bTitle, bMag, gX, gY, boardBack, CNAME, SNAME, ICON_BOARD, FH, GAP, SNAP, MARGIN, coarse, eh, bSnap, bSame, bRecord, bApply, bBatch, bStep, cardEl, cardOf, boardOf, firstLine, popMenu, newBoard, openBoard, sizeCanvas, makeCard, paintCard, refit, select, syncBoardFocus, moveMag, placeMag, bCtl, placeCtl, bBox, setSel, tickMq, near, axis, applyGest, tick, cloneDrag, endGest, mpEnd, setReframe, toggleFit, startPan, fitCard, addCard, editCard, flipSheet, backToBoard, dupCard, delCard, delCards, openCardMenu, imgIn, imgCardBox, setCardImg, isImg, imgFileOf, imgErr, CARD_STEPS, imgDim, imgAR, imgNew, addImgCard, fitBtn, LZ, zMin, syncZ, applyZ, setZoom, tween, zoomTo, fitZoom, tMid, tDist, pinchTick, pinchEnd, sameCard, refreshBoardCards, selCount:()=>sels.size, selList:()=>[...sels], zoom:()=>bZ, getReframe:()=>reframe };
+return { boardScreen, bView, bCanvas, bTitle, bMag, gX, gY, boardBack, CNAME, SNAME, ICON_BOARD, FH, GAP, SNAP, MARGIN, coarse, eh, bSnap, bSame, bRecord, bApply, bBatch, bStep, cardEl, cardOf, boardOf, firstLine, newBoard, openBoard, sizeCanvas, makeCard, paintCard, refit, select, syncBoardFocus, moveMag, placeMag, bCtl, placeCtl, bBox, setSel, tickMq, near, axis, applyGest, tick, cloneDrag, endGest, mpEnd, setReframe, toggleFit, startPan, fitCard, addCard, editCard, flipSheet, backToBoard, dupCard, delCard, delCards, openCardMenu, imgIn, imgCardBox, setCardImg, isImg, imgFileOf, imgErr, CARD_STEPS, imgDim, imgAR, imgNew, addImgCard, fitBtn, LZ, zMin, syncZ, applyZ, setZoom, tween, zoomTo, fitZoom, tMid, tDist, pinchTick, pinchEnd, sameCard, refreshBoardCards, selCount:()=>sels.size, selList:()=>[...sels], zoom:()=>bZ, getReframe:()=>reframe };
 }

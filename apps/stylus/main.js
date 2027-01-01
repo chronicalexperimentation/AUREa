@@ -18,6 +18,9 @@ import { S } from '../../core/state.js';
 import { createBackup, mdOf } from './backup.js';
 import { createPanel } from './panel.js';
 import { el } from '../../ui/dom.js';
+import { EASE, calm } from '../../ui/motion.js';
+import { closeLayer } from '../../ui/layer.js';
+import { closeMenu, menuOpen, openMenu } from '../../ui/menu.js';
 import { fold, plain } from '../../core/text.js';
 import { createDue } from './due.js';
 
@@ -48,7 +51,7 @@ link('cardOf', ()=>cardOf);
 link('select', ()=>select);
 link('openCardMenu', ()=>openCardMenu);
 link('zoom', ()=>zoom);
-link('popMenu', ()=>popMenu);
+link('popMenu', ()=>openMenu);
 link('addCard', ()=>addCard);
 link('addImgCard', ()=>addImgCard);
 link('boardScreen', ()=>boardScreen);
@@ -62,7 +65,6 @@ const mark=$('mark'), markCaret=$('markCaret'), startBtn=$('start');
 const field=$('field'), titleInput=$('titleInput'), nextBtn=$('next');
 const noteTitle=$('noteTitle'), scroller=$('scroller'), page=$('page'), editor=$('editor'), caret=$('caret'), tool=$('tool');
 const menuBtn=$('menuBtn'), panel=$('panel'), list=$('list'), wc=$('wc'), homeBtn=$('homeBtn'), readBtn=$('readBtn'), readFind=$('readFind');
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= Almacenamiento local ================= */
@@ -167,13 +169,6 @@ function show(next,over){
   S.screen=next; homeBtn.classList.toggle('show',next!==welcome); closeFind(); readBtn.classList.toggle('show',next===editorScreen||next===boardScreen); boardBack.classList.toggle('show',next===editorScreen&&S.current?.kind==='card'); if(next!==editorScreen&&next!==boardScreen) setReading(false,true);
   if(next!==editorScreen){ hub.hideCaret(); hub.hideTool(); }
 }
-/* Gesto «atrás» de Android y tecla Esc */
-function closeLayer(fn){
-  let w=null;
-  try{ if('CloseWatcher' in window){ w=new CloseWatcher(); w.onclose=()=>{ w=null; fn(); }; } }catch(e){}
-  return { native:()=>!!w, destroy(){ if(w){ w.destroy(); w=null; } } };
-}
-
 /* ================= Bienvenida ================= */
 let introRun=0;
 async function intro(){
@@ -368,7 +363,6 @@ addEventListener('pointermove',e=>{ if(reading && e.pointerType==='mouse' && e.c
 readFind.addEventListener('click',openFind);
 
 /* ---------- Animaciones del panel ---------- */
-const EASE='cubic-bezier(.32,.72,0,1)';
 function swap(change,dir=1){   /* cambio de vista: sale la lista, entra la nueva */
   if(calm.matches) return change();
   const a=list.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-14*dir}px)`}],{duration:150,easing:'ease-in',fill:'forwards'});
@@ -391,23 +385,9 @@ function flip(change){   /* las filas se deslizan a su nuevo sitio */
 }
 
 /* ---------- Menú de nota (⋯ del panel) ---------- */
-const outsideMenu=e=>{ if(S.nmenu && !S.nmenu.contains(e.target)) closeNmenu(); };
-function closeNmenu(){
-  if(!S.nmenu) return; const m=S.nmenu; S.nmenu=null; document.removeEventListener('pointerdown',outsideMenu,true);
-  if(calm.matches) m.remove(); else m.animate([{opacity:1},{opacity:0,transform:'scale(.96)'}],{duration:140,fill:'forwards'}).onfinish=()=>m.remove();
-}
 function openNmenu(n,btn){
-  closeNmenu();
-  const m=el('div','nmenu'); m.setAttribute('role','menu');
-  [[n.pinned?'Quitar fijado':'Fijar nota',()=>pinNote(n)],['Fecha límite',()=>due.openDue(n,()=>{ n.updated=Date.now(); persist(n); pnl.drawList(); })],['Historial de versiones',()=>openHistory(n)],['Duplicar',()=>dupNote(n)],['Copiar como Markdown',()=>copyNote(n)],['Mover a la papelera',()=>pnl.remove(n)]]
-    .filter(([t])=>n.kind!=='board'||!/Historial|Markdown|Fecha/.test(t))
-    .forEach(([t,f])=>{ const b=el('button','',t); b.setAttribute('role','menuitem'); b.onclick=()=>{ closeNmenu(); f(); }; m.append(b); });
-  panel.append(m);
-  const pr=panel.getBoundingClientRect(), br=btn.getBoundingClientRect(), h=m.offsetHeight;
-  let top=br.bottom-pr.top+4, up=false; if(top+h>pr.height-10){ top=Math.max(10,br.top-pr.top-h-4); up=true; }
-  m.style.top=top+'px'; m.style.right=Math.max(8,pr.right-br.right)+'px'; m.style.transformOrigin=(up?'bottom':'top')+' right';
-  if(!calm.matches) m.animate([{opacity:0,transform:'scale(.94) translateY(-4px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});
-  S.nmenu=m; setTimeout(()=>document.addEventListener('pointerdown',outsideMenu,true));
+  openMenu([[n.pinned?'Quitar fijado':'Fijar nota',()=>pinNote(n)],['Fecha límite',()=>due.openDue(n,()=>{ n.updated=Date.now(); persist(n); pnl.drawList(); })],['Historial de versiones',()=>openHistory(n)],['Duplicar',()=>dupNote(n)],['Copiar como Markdown',()=>copyNote(n)],['Mover a la papelera',()=>pnl.remove(n)]]
+    .filter(([t])=>n.kind!=='board'||!/Historial|Markdown|Fecha/.test(t)),btn,panel,true);
 }
 function pinNote(n){ flip(()=>{ n.pinned=!n.pinned; n.updated=Date.now(); persist(n); pnl.drawList(); }); toast(n.pinned?'Nota fijada.':'Nota sin fijar.'); }
 
@@ -481,9 +461,9 @@ $('findNext').addEventListener('click',()=>findStep(1));
 $('findClose').addEventListener('click',closeFind);
 
 /* ================= Tableros (ver board.js) ================= */
-const board = createBoard({ $, app, editor, editorScreen, calm, EASE, cardSig, CARD_KEYS, persist, closeNmenu, outsideMenu, setReading, show, showMenu, openNote, focusEnd:hub.focusEnd, closeLayer, placeCaret:(...a)=>hub.placeCaret(...a), rest:(...a)=>hub.rest(...a), touch, closeFind, hideTool:(...a)=>hub.hideTool(...a), hideCaret:(...a)=>hub.hideCaret(...a), fileToURL:(...a)=>hub.fileToURL(...a), saveSoon,
+const board = createBoard({ $, app, editor, editorScreen, calm, EASE, cardSig, CARD_KEYS, persist, setReading, show, showMenu, openNote, focusEnd:hub.focusEnd, placeCaret:(...a)=>hub.placeCaret(...a), rest:(...a)=>hub.rest(...a), touch, closeFind, hideTool:(...a)=>hub.hideTool(...a), hideCaret:(...a)=>hub.hideCaret(...a), fileToURL:(...a)=>hub.fileToURL(...a), saveSoon,
   reading:()=>reading, canStore:()=>canStore, lastWrite:()=>lastWrite, get due(){ return due; }, get pnl(){ return pnl; } });
-const { bRecord, syncBoardFocus, boardScreen, boardBack, openBoard, imgFileOf, coarse, boardOf, bCanvas, cardOf, select, openCardMenu, popMenu, addCard, addImgCard, imgErr, bStep, delCards, setReframe, backToBoard, cardEl, ICON_BOARD, newBoard, refreshBoardCards, selCount, selList, zoom, getReframe } = board;
+const { bRecord, syncBoardFocus, boardScreen, boardBack, openBoard, imgFileOf, coarse, boardOf, bCanvas, cardOf, select, openCardMenu, addCard, addImgCard, imgErr, bStep, delCards, setReframe, backToBoard, cardEl, ICON_BOARD, newBoard, refreshBoardCards, selCount, selList, zoom, getReframe } = board;
 /* ---------- Atajos, sangría, enlaces, contador, duplicar y nota de hoy ---------- */
 const MD=new Map([['#','h'],['-','bullet'],['*','bullet'],['1.','number'],['[]','check'],['>','quote']]);
 function indentLines(dir){
@@ -549,9 +529,9 @@ noteTitle.addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposin
 const backup = createBackup({ recSigs, app, st, saveSt, toast, touch, persist, alive, newDraft, openNote, editor, editorScreen, $,
   redraw:()=>pnl.drawList(), leavePanel:g=>pnl.closePanel(g),   /* el panel se crea justo después */
   getUseIDB:()=>S.useIDB, getInSet:()=>S.inSet, getLastPointer:()=>S.lastPointer });
-const pnl = createPanel({ $, app, welcome, titleScreen, editorScreen, editor, menuBtn, panel, list, homeBtn, readBtn, readFind, calm, markPurged, persist, applySt, alive, trashed, touch, show, closeLayer, newDraft, showMenu, inEditor:hub.inEditor, capture:hub.capture, restore:hub.restore, swap, exitRow, closeNmenu, openNmenu, vers, saveVers, snapshot, drawHistory, closeFind, boardScreen, boardBack, ICON_BOARD, popMenu, newBoard, openBoard, hideCaret:hub.hideCaret, hideTool:hub.hideTool, openNote, backup, dueOf:()=>due });
+const pnl = createPanel({ $, app, welcome, titleScreen, editorScreen, editor, menuBtn, panel, list, homeBtn, readBtn, readFind, calm, markPurged, persist, applySt, alive, trashed, touch, show, newDraft, showMenu, inEditor:hub.inEditor, capture:hub.capture, restore:hub.restore, swap, exitRow, openNmenu, vers, saveVers, snapshot, drawHistory, closeFind, boardScreen, boardBack, ICON_BOARD, newBoard, openBoard, hideCaret:hub.hideCaret, hideTool:hub.hideTool, openNote, backup, dueOf:()=>due });
 
-const due = createDue({ $, ICON_BOARD, alive, app, buzz, calm, cardEl, closeLayer, closeNmenu, closePanel:pnl.closePanel, editorScreen, focusEnd:hub.focusEnd, openBoard, openNote, select, show, showMenu, toast, welcome });
+const due = createDue({ $, ICON_BOARD, alive, app, buzz, calm, cardEl, closePanel:pnl.closePanel, editorScreen, focusEnd:hub.focusEnd, openBoard, openNote, select, show, showMenu, welcome });
 createContext(hub);   /* ver context.js */
 /* ---------- Atajos de escritorio ---------- */
 addEventListener('keydown', e => {
@@ -563,11 +543,11 @@ addEventListener('keydown', e => {
     if(k==='z'&&!e.shiftKey){ e.preventDefault(); bStep(-1); return; }
     if(k==='y'||(k==='z'&&e.shiftKey)){ e.preventDefault(); bStep(1); return; }
   }
-  if(e.key==='Delete' && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey && S.screen===boardScreen && !reading && !open && !S.cmOpen && !S.nmenu && selCount() && !e.target?.closest?.('input,textarea,select,[contenteditable]')){ e.preventDefault(); delCards(selList()); return; }   /* Supr: borra todas las tarjetas seleccionadas */
+  if(e.key==='Delete' && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey && S.screen===boardScreen && !reading && !open && !S.cmOpen && !menuOpen() && selCount() && !e.target?.closest?.('input,textarea,select,[contenteditable]')){ e.preventDefault(); delCards(selList()); return; }   /* Supr: borra todas las tarjetas seleccionadas */
   if((e.ctrlKey||e.metaKey) && !e.altKey && e.key.toLowerCase()==='f' && S.screen===editorScreen && !open){ e.preventDefault(); openFind(); return; }
   if(e.key==='Escape' && getReframe()){ e.preventDefault(); setReframe(null); return; }
   if(e.key==='Escape' && S.findOpen){ e.preventDefault(); closeFind(); return; }
-  if(e.key==='Escape' && S.nmenu){ e.preventDefault(); closeNmenu(); return; }
+  if(e.key==='Escape' && menuOpen()){ e.preventDefault(); closeMenu(); return; }
   if(e.key==='Escape' && reading && !open){ setReading(false); return; }
   if(e.key==='Escape' && S.screen===editorScreen && S.current?.kind==='card' && !open){ e.preventDefault(); backToBoard(); return; }
   if(e.key==='Escape'){

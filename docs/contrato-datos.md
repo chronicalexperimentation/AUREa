@@ -19,9 +19,9 @@ Actualizado el 1 de enero de 2027. Es lo más caro de cambiar cuando ya hay dato
 ```
 
 - `type`: `'note'` | `'board'` (hoy se distingue con `kind`, que se mantiene durante la transición) | `'table'` | `'row'` (Matrix).
-- `v`: versión del formato. Hoy 1 (sin `type`); el formato nuevo será 2.
+- `v`: versión del formato. La actual es 2; los datos v1 (sin `type`) se siguen leyendo.
 - `space`: vacío = personal. Reservado desde ya para el espacio compartido entre dos personas.
-- `links[]`: `{ to, updated, deleted|null }`, guardados en el origen. «Quién me enlaza» se calcula en cada dispositivo.
+- `links[]`: `{ to, updated, deleted|null }` (`to` = id, o `id/parte` para una tarjeta o casilla), guardados en el origen. «Quién me enlaza» se calcula en cada dispositivo.
 
 ## 3. Reglas
 
@@ -54,7 +54,7 @@ Cada tipo declara, en un módulo pequeño **solo de datos** que Home puede carga
 - **Tarjeta:** `{id, kind:'card', html, updated, x, y, w, h, c, shape, fold, done, due, dueT, img, imgFit, imgX, imgY, iar}`.
 - **Resaltado:** marca `<mark data-h="1..8">` dentro del `html`. Se guarda el **número**, no el color; cada modo (Claro, Oscuro, Vela) lo pinta con la paleta de las tarjetas. El filtro solo deja pasar `mark` con `data-h` de 1 a 8.
 - **Nube:** `users/{uid}/notes/{id}`; se sube lo que tiene sello (`max(updated, deleted)`) mayor que el conocido. Las tarjetas viajan dentro de su tablero; las lápidas definitivas son documentos con `purged:true`.
-- **Claves locales:** IndexedDB `aurea`/`kv` (`aurea.v1`, `aurea.versions.v1`); `localStorage`: `aurea.settings.v1`, `aurea.purged.v1`, `aurea.dict.v1`, `aurea.dueSeen`, `aurea.hl.v1` (último color de resaltado).
+- **Claves locales:** IndexedDB `aurea`/`kv` (`aurea.v1`, `aurea.versions.v1`, `aurea.copia-v1`); `localStorage`: `aurea.settings.v1`, `aurea.purged.v1`, `aurea.dict.v1`, `aurea.dueSeen`, `aurea.hl.v1` (último color de resaltado).
 
 ## 7. Matrix (diseño, aún sin código)
 
@@ -94,8 +94,12 @@ Cada tipo declara, en un módulo pequeño **solo de datos** que Home puede carga
 ## 12. Pasos de la Fase 2
 
 - [x] 1. Contrato y conservación de campos simples (`extras` en `core/sanitize.js`).
-- [ ] 2. Fusión genérica por partes (a partir de `mergeBoardCards`), con pruebas de varios casos.
-- [ ] 3. Registro de tipos (`title`, `preview`, `open`, `search`, `dates`, `done`).
-- [ ] 4. Migración a v2, con exportación previa y lectura doble.
-- [ ] 5. Vínculos e índice de búsqueda común.
-- [ ] 6. Kit de interfaz compartido en `ui/`, con página de demostración.
+- [x] 2. Fusión genérica por partes: `mergeParts` y `mergeLinks` en `core/merge.js`.
+- [x] 3. Registro de tipos: `core/types.js`; lo de Stylus, en `apps/stylus/types.js`.
+- [x] 4. Formato v2: `core/format.js`. Ver «Cómo se migra», abajo.
+- [x] 5. Vínculos (`core/links.js`, todavía sin interfaz) y búsqueda común (`core/search.js`).
+- [x] 6. Kit de interfaz en `ui/` (`tokens.css`, `kit.css` y módulos), con muestra en `ui/demo.html`.
+
+**Cómo se migra a v2.** Al abrir la app, cada dispositivo guarda una copia intacta de sus datos (IndexedDB, clave `aurea.copia-v1`; se exporta desde Ajustes → Copias) y después añade `type`, `v` y `links`. Si la copia no se puede guardar, no se migra y la app sigue con v1. No se borra nada: `kind` se mantiene y los sellos no cambian. La nube no se reescribe de golpe: cada nota sube en v2 la próxima vez que se edita.
+
+**Búsqueda.** No hay un índice guardado: se recorre el texto en memoria, que es suficiente para el tamaño previsto. Si Matrix crece mucho, se revisa.

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kit de la suite</title>
+<!-- Muestra de las piezas comunes. No forma parte de la app ni se guarda sin conexión: se abre en ui/demo.html -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,300..700;1,7..72,300..700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<style>
+  html,body{height:auto;overflow:auto}
+  main{max-width:560px;margin:0 auto;padding:28px 16px 96px}
+  h1{margin:0 6px 4px;font:600 28px/1.3 var(--serif)}
+  h2{margin:32px 6px 10px;font:600 18px/1.3 var(--serif)}
+  p{margin:0 6px;color:var(--muted)}
+  .fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 6px}
+  .boton{height:42px;padding:0 16px;border-radius:15px;font-weight:600;color:var(--accent);background:var(--accent-soft)}
+  .color{flex:1 0 84px;height:56px;padding:8px;border-radius:12px;border:1px solid var(--line);font-size:12px}
+  #capa{position:fixed;inset:0;pointer-events:none}
+  #capa>*{pointer-events:auto}
+</style>
+</head>
+<body>
+<main>
+  <h1>Kit de la suite</h1>
+  <p>Las piezas que comparten Stylus, Matrix y Home.</p>
+  <h2>Modo</h2><div id="modo"></div>
+  <h2>Colores de tarjeta</h2><div class="fila" id="colores"></div>
+  <h2>Vencimientos</h2><div class="fila" id="fechas"></div>
+  <h2>Botones, menú, aviso y fecha</h2>
+  <div class="fila">
+    <button type="button" class="icon-btn" id="menu" aria-label="Más acciones"><svg viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.6"/></svg></button>
+    <button type="button" class="boton" id="aviso">Mostrar aviso</button>
+    <button type="button" class="boton" id="fecha">Elegir fecha</button>
+  </div>
+  <h2>Ajustes</h2><div class="set" id="ajustes"></div>
+</main>
+<div id="capa"><div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button type="button" id="toastBtn">Deshacer</button></div></div>
+<script type="module">
+import { el } from './dom.js';
+import { action, segmented, toggle } from './controls.js';
+import { createDatePicker } from './datepicker.js';
+import { dueBadge } from './due.js';
+import { closeMenu, openMenu } from './menu.js';
+import { toast } from './toast.js';
+const $=id=>document.getElementById(id), capa=$('capa'), D=864e5, root=document.documentElement;
+const modo=segmented('Modo','auto',[['auto','Auto'],['light','Claro'],['dark','Oscuro'],['vela','Vela']],v=>{ if(v==='auto') delete root.dataset.theme; else root.dataset.theme=v; });
+modo.querySelector('h3').remove(); $('modo').append(modo);
+for(const c of ['papel','arena','terracota','rosa','salvia','menta','cielo','lavanda']){ const x=el('div','color',c); x.style.background=`var(--k-${c})`; $('colores').append(x); }
+for(const [n,done] of [[-1],[2],[5],[9],[-3,true]]) $('fechas').append(dueBadge({due:Date.now()+n*D},done));
+$('menu').onclick=e=>openMenu([['Duplicar',()=>toast('Duplicado.')],['No disponible',()=>{},true],['Borrar',()=>toast('Borrado.',()=>toast('Recuperado.'))]],e.currentTarget,capa);
+$('aviso').onclick=()=>toast('Nota movida a la papelera',()=>{});
+const picker=createDatePicker(capa), o={due:null,dueT:false};
+$('fecha').onclick=()=>picker.open(o,()=>toast(o.due?'Vence el '+new Date(o.due).toLocaleString('es-CO',{dateStyle:'long',...(o.dueT?{timeStyle:'short'}:{})}):'Sin fecha'));
+addEventListener('keydown',e=>{ if(!picker.onKey(e) && e.key==='Escape') closeMenu(); });
+$('ajustes').append(segmented('Opciones','a',[['a','Una'],['b','Otra']],()=>{}),toggle('Interruptor','Explica qué cambia',true,()=>{}),action('Acción','Explica qué hace',()=>toast('Hecho.')));
+</script>
+</body>
+</html>
